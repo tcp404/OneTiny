@@ -70,7 +70,7 @@ account:
 		t.Fatalf("Load config: %v", err)
 	}
 	process := runtime.Process{IP: "127.0.0.1", Pwd: root, SessionVal: "session"}
-	rt := runtime.New(runtime.SnapshotFromConfig(runtimeConfigFromConfig(cfg), process))
+	rt := runtime.New(runtime.SnapshotFromConfig(RuntimeConfig(cfg), process))
 	return NewService(Dependencies{
 		ConfigStore: store,
 		Runtime:     rt,

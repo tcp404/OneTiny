@@ -42,13 +42,42 @@ account:
 		t.Fatalf("Load config: %v", err)
 	}
 	process := runtime.Process{IP: "127.0.0.1", Pwd: root, SessionVal: "session"}
-	rt := runtime.New(runtime.SnapshotFromConfig(runtimeConfigFromConfig(cfg), process))
+	rt := runtime.New(runtime.SnapshotFromConfig(RuntimeConfig(cfg), process))
 	svc := NewService(Dependencies{
 		ConfigStore: store,
 		Runtime:     rt,
 		Manager:     server.NewManager(rt),
 	})
 	return svc, store, rt
+}
+
+func TestRunningPortChangeWaitsForConfirmation(t *testing.T) {
+	svc, store, rt := newTestService(t)
+	active := freeTCPPort(t)
+	if _, err := svc.UpdateConfig(ConfigPatchDTO{Port: &active}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.StartSharing(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = svc.StopSharing() })
+	next := freeTCPPort(t)
+	if _, err := svc.UpdateConfig(ConfigPatchDTO{Port: &next}); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Port != next || rt.Snapshot().Port != active {
+		t.Fatalf("stored %d, active %d", saved.Port, rt.Snapshot().Port)
+	}
+	if _, err := svc.UpdateConfig(ConfigPatchDTO{Port: &next, RestartPort: true}); err != nil {
+		t.Fatal(err)
+	}
+	if rt.Snapshot().Port != next {
+		t.Fatalf("confirmed port = %d", rt.Snapshot().Port)
+	}
 }
 
 func TestNewServiceReportsInitialStatus(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/tcp404/OneTiny/internal/accesslog"
+	"github.com/tcp404/OneTiny/internal/app"
 	"github.com/tcp404/OneTiny/internal/app/validation"
 	"github.com/tcp404/OneTiny/internal/config"
 	"github.com/tcp404/OneTiny/internal/runtime"
@@ -41,7 +42,7 @@ func main() {
 	if err != nil {
 		return
 	}
-	runtimeState := runtime.New(runtime.SnapshotFromConfig(runtimeConfigFromConfig(cfg), runtime.NewProcess()))
+	runtimeState := runtime.New(runtime.SnapshotFromConfig(app.RuntimeConfig(cfg), runtime.NewProcess()))
 
 	if err = CLI(store, runtimeState).Run(os.Args); err != nil {
 		return
@@ -78,22 +79,6 @@ func main() {
 		fmt.Println(color.GreenString("\nbye~"))
 	case err = <-manager.Done():
 		return
-	}
-}
-
-func runtimeConfigFromConfig(cfg config.Config) runtime.PersistentConfig {
-	sizeBytes, _ := config.ParseByteSize(cfg.ScratchMaxItemSize)
-	return runtime.PersistentConfig{
-		RootPath:            cfg.RootPath,
-		Port:                cfg.Port,
-		MaxLevel:            cfg.MaxLevel,
-		IsAllowUpload:       cfg.IsAllowUpload,
-		IsSecure:            cfg.IsSecure,
-		Username:            cfg.Username,
-		PasswordHash:        cfg.PasswordHash,
-		ScratchMaxItems:     cfg.ScratchMaxItems,
-		ScratchMaxItemSize:  cfg.ScratchMaxItemSize,
-		ScratchMaxItemBytes: sizeBytes,
 	}
 }
 

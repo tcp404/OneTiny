@@ -8,9 +8,40 @@ import (
 	"testing"
 
 	"github.com/fatih/color"
+	"github.com/tcp404/OneTiny/internal/app"
+	"github.com/tcp404/OneTiny/internal/config"
 	"github.com/tcp404/OneTiny/internal/runtime"
 	"github.com/urfave/cli/v2"
+	"path/filepath"
 )
+
+func TestCLIPortOverrideDoesNotPersist(t *testing.T) {
+	store := config.NewStore(filepath.Join(t.TempDir(), "config.yml"))
+	cfg, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := runtime.New(runtime.SnapshotFromConfig(app.RuntimeConfig(cfg), runtime.Process{Output: &bytes.Buffer{}}))
+	set := flag.NewFlagSet("root", flag.ContinueOnError)
+	for _, f := range newGlobalFlag(rt.Snapshot()) {
+		if err := f.Apply(set); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := set.Set("port", "31337"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rootAction(cli.NewContext(cli.NewApp(), set, nil), rt); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Port != cfg.Port || rt.Snapshot().Port != 31337 {
+		t.Fatalf("stored %d, active %d", saved.Port, rt.Snapshot().Port)
+	}
+}
 
 func TestRootActionAppliesScratchFlagsToRuntimeOnly(t *testing.T) {
 	set := flag.NewFlagSet("root", flag.ContinueOnError)

@@ -250,7 +250,7 @@ func (s *Service) SetCredentials(patch CredentialPatchDTO) (StatusDTO, error) {
 		return s.statusLocked(), err
 	}
 	active := s.runtime.Snapshot()
-	savedSnapshot := runtime.SnapshotFromConfig(runtimeConfigFromConfig(savedConfig), runtime.ProcessFromSnapshot(active))
+	savedSnapshot := runtime.SnapshotFromConfig(RuntimeConfig(savedConfig), runtime.ProcessFromSnapshot(active))
 	if err := s.manager.ApplyRuntime(runtime.Patch{
 		Username:     &savedSnapshot.Username,
 		PasswordHash: &savedSnapshot.PasswordHash,
@@ -383,10 +383,11 @@ func (s *Service) persistConfigPatch(patch ConfigPatchDTO, process runtime.Proce
 	if err != nil {
 		return runtime.Snapshot{}, err
 	}
-	return runtime.SnapshotFromConfig(runtimeConfigFromConfig(cfg), process), nil
+	return runtime.SnapshotFromConfig(RuntimeConfig(cfg), process), nil
 }
 
-func runtimeConfigFromConfig(cfg config.Config) runtime.PersistentConfig {
+// RuntimeConfig maps validated persistent settings without adding process state.
+func RuntimeConfig(cfg config.Config) runtime.PersistentConfig {
 	sizeBytes, _ := config.ParseByteSize(cfg.ScratchMaxItemSize)
 	return runtime.PersistentConfig{
 		RootPath:            cfg.RootPath,

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -15,6 +16,49 @@ import (
 	"github.com/tcp404/OneTiny/internal/runtime"
 	"github.com/tcp404/OneTiny/internal/server/middleware"
 )
+
+func TestBrowseSharedDirectoryLinks(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "album #1")
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a%.txt"), []byte("hello"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	rt := runtime.New(runtime.Snapshot{RootPath: root, MaxLevel: 1, Output: io.Discard, SessionVal: "test"})
+	r := gin.New()
+	middleware.Setup(r, rt, nil)
+	if err := Setup(t.Context(), r, nil, rt); err != nil {
+		t.Fatal(err)
+	}
+	get := func(url string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest("GET", url, nil))
+		return rec
+	}
+	const album = "/file/album%20%231/"
+	rootPage := get("/file/")
+	if rootPage.Code != 200 || !strings.Contains(rootPage.Body.String(), album+"?action=view") {
+		t.Fatal("missing escaped directory URL")
+	}
+	page := get(album + "?action=view")
+	if page.Code != 200 {
+		t.Fatal(page.Code)
+	}
+	for _, link := range []string{album + "a%25.txt?action=view", album + "a%25.txt?action=dl", album + "sub/?action=view"} {
+		if !strings.Contains(page.Body.String(), link) {
+			t.Errorf("missing %s", link)
+		}
+	}
+	view := get(album + "a%25.txt?action=view")
+	if view.Code != 200 || view.Body.String() != "hello" || view.Header().Get("Content-Disposition") != "" {
+		t.Fatalf("file view: %v", view)
+	}
+	if deep := get(album + "sub/?action=view"); deep.Code != 404 {
+		t.Fatalf("nested directory exceeds configured depth: %d", deep.Code)
+	}
+}
 
 func TestDirectoryArchiveResponse(t *testing.T) {
 	root := t.TempDir()

@@ -11,83 +11,24 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"github.com/tcp404/eutil"
-
 	"github.com/tcp404/OneTiny/internal/accesslog"
 	"github.com/tcp404/OneTiny/internal/kit/progress"
-	"github.com/tcp404/OneTiny/internal/kit/safepath"
 	"github.com/tcp404/OneTiny/internal/server/handler"
-	"github.com/tcp404/OneTiny/internal/server/routepath"
-	"github.com/tcp404/OneTiny/internal/share"
 )
 
-type agent struct {
-	abs         string
-	rel         string
-	action      string
-	isDir       bool
-	rootPath    string
-	allowUpload bool
-	output      io.Writer
-}
-
-func Downloader(c *gin.Context) {
-	cfg := currentSnapshot(c)
-	road := c.GetString("filename")
-	abs, ok := safepath.ResolveWithinRoot(cfg.RootPath, road)
-	if !ok {
-		c.String(http.StatusNotFound, "访问超出允许范围，请返回！")
-		c.Abort()
-		return
-	}
-	if _, err := os.Lstat(abs); err == nil {
-		abs, ok = safepath.ResolveExistingWithinRoot(cfg.RootPath, road)
-		if !ok {
-			c.String(http.StatusNotFound, "访问超出允许范围，请返回！")
-			c.Abort()
-			return
-		}
-	} else if !os.IsNotExist(err) {
-		c.String(http.StatusNotFound, "访问超出允许范围，请返回！")
-		c.Abort()
-		return
-	}
-	a := &agent{
-		abs:         abs,
-		rel:         road,
-		action:      c.Query("action"),
-		isDir:       c.GetBool("isDirectory"),
-		rootPath:    cfg.RootPath,
-		allowUpload: cfg.IsAllowUpload,
-		output:      cfg.Output,
-	}
-
-	if a.rel == routepath.Root {
-		a.readDir(c)
-		return
-	}
-	if a.isDir {
-		a.dir(c)
-		return
-	}
-	a.file(c)
-}
-
-func (a *agent) file(c *gin.Context) {
-	src, err := os.Open(a.abs)
+func serveRegularFile(c *gin.Context, abs, rel string, download bool, output io.Writer) {
+	src, err := os.Open(abs)
 	if err != nil {
 		handler.ErrorHandle(c, err.Error())
 		return
 	}
-	defer func(src *os.File) { _ = src.Close() }(src)
-
+	defer src.Close()
 	info, err := src.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		c.Status(http.StatusNotFound)
 		return
 	}
-	// A replacement can preserve both size and mtime. Validate the actual bytes
-	// from the same open file, not the path, before accepting an If-Range tag.
+	// Hash the same open file: size and mtime alone do not distinguish replacements.
 	hash := sha256.New()
 	if n, err := io.Copy(hash, io.NewSectionReader(src, 0, info.Size())); err != nil || n != info.Size() {
 		logDownloadFailure(c)
@@ -95,10 +36,10 @@ func (a *agent) file(c *gin.Context) {
 		return
 	}
 	c.Header("ETag", fmt.Sprintf(`"%x"`, hash.Sum(nil)))
-	if a.action == "dl" {
-		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(a.rel)}))
+	if download {
+		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(rel)}))
 	}
-	w := &downloadWriter{ResponseWriter: c.Writer, agent: a}
+	w := newDownloadWriter(c, rel, output)
 	http.ServeContent(w, c.Request, info.Name(), info.ModTime(), src)
 	status := c.Writer.Status()
 	result := accesslog.ResultSuccess
@@ -111,17 +52,23 @@ func (a *agent) file(c *gin.Context) {
 // Count only bytes actually written, not seeks and MIME sniffing by ServeContent.
 type downloadWriter struct {
 	http.ResponseWriter
-	agent          *agent
-	bar            io.Writer
+	name           string
+	output, bar    io.Writer
 	expected, sent int64
 	failed         bool
 }
 
+func newDownloadWriter(c *gin.Context, name string, output io.Writer) *downloadWriter {
+	if output == nil {
+		output = os.Stderr
+	}
+	return &downloadWriter{ResponseWriter: c.Writer, name: name, output: output}
+}
 func (w *downloadWriter) Write(p []byte) (int, error) {
 	if w.bar == nil {
 		w.expected, _ = strconv.ParseInt(w.Header().Get("Content-Length"), 10, 64)
 		if w.expected > 0 {
-			w.bar = progress.GetBar(w.agent.rel, w.expected, w.agent.outputOrDefault())
+			w.bar = progress.GetBar(w.name, w.expected, w.output)
 		} else {
 			w.bar = io.Discard
 		}
@@ -133,127 +80,42 @@ func (w *downloadWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func (a *agent) dir(c *gin.Context) {
-	if a.action != "dl" {
-		a.readDir(c)
-		return
-	}
-
-	// 创建准备写入的压缩文件
-	srcZip, err := os.CreateTemp(os.TempDir(), "temp.*.zip")
-	if err != nil {
-		handler.ErrorHandle(c, "压缩目录失败")
-		return
-	}
-	defer func(srcZip *os.File) {
-		_ = srcZip.Close()
-		_ = os.Remove(srcZip.Name())
-	}(srcZip)
-
-	err = eutil.Zip(srcZip, a.abs)
-	if err != nil {
-		handler.ErrorHandle(c, "压缩目录失败, "+err.Error())
-		return
-	}
-
-	info, err := srcZip.Stat()
-	if err != nil {
-		handler.ErrorHandle(c, "无法读取归档大小")
-		return
-	}
-	c.Header("Content-Type", "application/zip")
-	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(a.rel) + ".zip"}))
-	c.Header("Content-Length", strconv.FormatInt(info.Size(), 10))
-	if c.Request.Method != http.MethodHead {
-		w := &downloadWriter{ResponseWriter: c.Writer, agent: a}
-		if _, err := io.CopyN(w, io.NewSectionReader(srcZip, 0, info.Size()), info.Size()); err != nil {
-			logDownloadFailure(c)
-			writeDownloadError(c)
-			return
-		}
-	}
-	logRequestEvent(c, accesslog.EventDownload, accesslog.ResultSuccess, http.StatusOK)
-}
-
-func (a *agent) readDir(c *gin.Context) {
-	files, err := share.List(a.rootPath, a.abs)
-	if err != nil {
-		handler.ErrorHandle(c, "目录读取失败！")
-		return
-	}
-	c.HTML(http.StatusOK, "list.tpl", gin.H{
-		"pathTitle":   a.rel,
-		"breadcrumbs": share.BuildBreadcrumbs(a.rel),
-		"upload":      a.allowUpload,
-		"files":       files,
-	})
-}
-
-func (a *agent) outputOrDefault() io.Writer {
-	if a.output != nil {
-		return a.output
-	}
-	return os.Stderr
-}
-
 func logRequestEvent(c *gin.Context, event, result string, status int) {
 	logger := accessLogger(c)
 	if logger == nil {
 		return
 	}
-	_ = logger.Write(accesslog.Event{
-		ClientIP: clientIP(c),
-		Method:   method(c),
-		Event:    event,
-		Path:     requestPath(c),
-		Status:   status,
-		Result:   result,
-	})
+	_ = logger.Write(accesslog.Event{ClientIP: clientIP(c), Method: method(c), Event: event, Path: requestPath(c), Status: status, Result: result})
 }
-
 func accessLogger(c *gin.Context) *accesslog.Logger {
 	if c == nil {
 		return nil
 	}
-	value, ok := c.Get(accesslog.ContextKey)
-	if !ok {
-		return nil
-	}
-	logger, ok := value.(*accesslog.Logger)
-	if !ok {
-		return nil
-	}
+	value, _ := c.Get(accesslog.ContextKey)
+	logger, _ := value.(*accesslog.Logger)
 	return logger
 }
-
 func logDownloadFailure(c *gin.Context) {
 	logRequestEvent(c, accesslog.EventDownload, accesslog.ResultFailure, http.StatusInternalServerError)
 }
-
 func writeDownloadError(c *gin.Context) {
-	if c == nil {
-		return
-	}
-	if c.Writer != nil && c.Writer.Written() {
+	if c == nil || (c.Writer != nil && c.Writer.Written()) {
 		return
 	}
 	c.Status(http.StatusInternalServerError)
 }
-
 func clientIP(c *gin.Context) string {
 	if c == nil {
 		return ""
 	}
 	return c.ClientIP()
 }
-
 func method(c *gin.Context) string {
 	if c == nil || c.Request == nil {
 		return ""
 	}
 	return c.Request.Method
 }
-
 func requestPath(c *gin.Context) string {
 	if c == nil || c.Request == nil || c.Request.URL == nil {
 		return ""

@@ -22,13 +22,13 @@ func TestListTemplateRendersPolishedFileBrowserControls(t *testing.T) {
 	var body bytes.Buffer
 	err = tpl.ExecuteTemplate(&body, "list.tpl", gin.H{
 		"pathTitle": "/projects/design",
-		"breadcrumbs": []share.Breadcrumb{
+		"breadcrumbs": []breadcrumb{
 			{Name: "根目录", URL: "/file/?action=view"},
 			{Name: "projects", URL: "/file/projects/?action=view"},
 			{Name: "design", URL: "/file/projects/design/?action=view", Current: true},
 		},
 		"upload": true,
-		"files": []share.Entry{
+		"files": []listingEntry{
 			{
 				Name:       "screenshots",
 				URLRelPath: "/file/projects/design/screenshots/",
@@ -93,8 +93,8 @@ func TestBuildBreadcrumbsRendersRootWithoutDuplicateSlash(t *testing.T) {
 	var body bytes.Buffer
 	err = tpl.ExecuteTemplate(&body, "list.tpl", gin.H{
 		"pathTitle":   "/",
-		"breadcrumbs": share.BuildBreadcrumbs("/"),
-		"files":       []share.Entry{},
+		"breadcrumbs": buildBreadcrumbs("/"),
+		"files":       []listingEntry{},
 	})
 	if err != nil {
 		t.Fatalf("ExecuteTemplate returned error: %v", err)
@@ -108,18 +108,18 @@ func TestBuildBreadcrumbsRendersRootWithoutDuplicateSlash(t *testing.T) {
 }
 
 func TestBuildBreadcrumbsLinksAncestorDirectories(t *testing.T) {
-	crumbs := share.BuildBreadcrumbs("projects/design")
+	crumbs := buildBreadcrumbs("projects/design")
 
 	if len(crumbs) != 3 {
 		t.Fatalf("len(crumbs) = %d, want 3: %+v", len(crumbs), crumbs)
 	}
-	if crumbs[0] != (share.Breadcrumb{Name: "根目录", URL: "/file/?action=view"}) {
+	if crumbs[0] != (breadcrumb{Name: "根目录", URL: "/file/?action=view"}) {
 		t.Fatalf("root crumb = %+v", crumbs[0])
 	}
-	if crumbs[1] != (share.Breadcrumb{Name: "projects", URL: "/file/projects/?action=view"}) {
+	if crumbs[1] != (breadcrumb{Name: "projects", URL: "/file/projects/?action=view"}) {
 		t.Fatalf("projects crumb = %+v", crumbs[1])
 	}
-	if crumbs[2] != (share.Breadcrumb{Name: "design", URL: "/file/projects/design/?action=view", Current: true}) {
+	if crumbs[2] != (breadcrumb{Name: "design", URL: "/file/projects/design/?action=view", Current: true}) {
 		t.Fatalf("design crumb = %+v", crumbs[2])
 	}
 }
@@ -136,7 +136,7 @@ func TestGetFileInfosSortsDirectoriesBeforeFiles(t *testing.T) {
 		t.Fatalf("write file: %v", err)
 	}
 
-	files, err := share.List(root, root)
+	files, err := share.List(root)
 	if err != nil {
 		t.Fatalf("List returned error: %v", err)
 	}

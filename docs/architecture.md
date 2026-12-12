@@ -24,7 +24,7 @@ OneTiny 是一个局域网文件共享工具，同时提供 CLI 和 GUI 两个�
 - `internal/server/`：HTTP server 生命周期、Gin engine 装配、路由和 middleware。
 - `internal/server/handler/`：HTTP handler。只处理 HTTP 请求/响应和调用底层能力。
 - `internal/server/routepath/`：路由路径常量，避免 handler、middleware、routes 重复硬编码。
-- `internal/share/`：文件共享领域逻辑，例如目录列举、路径展示、下载相关模型。
+- `internal/share/`：文件系统路径规则与目录列举，只返回条目名称、类型、字节数；不依赖 HTTP 路由。文件请求由 `internal/server/handler/file.ServeSharedPath` 分派：目录页面在 HTTP 层生成 URL 和面包屑，普通文件独立处理 Range/ETag，子目录下载使用完成的临时 ZIP。
 - `internal/scratch/`：临时列表领域逻辑，负责进程内文本/图片 item、hash ID、去重、容量淘汰和大小限制。
 - `internal/security/`：密码哈希、凭据校验等安全规则。
 - `internal/accesslog/`：访问日志读写和过滤。

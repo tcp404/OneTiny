@@ -65,7 +65,7 @@
 
 运行态来自两部分：
 
-- 持久化配置：由 `config.Config` 转成 `runtime.PersistentConfig`。
+- 持久化配置：CLI、GUI 启动和应用服务刷新都调用 `app.RuntimeConfig`，将已校验的 `config.Config` 转成 `runtime.PersistentConfig`。新增字段时只维护这一份映射。
 - 进程信息：由 `runtime.NewProcess()` 创建。
 
 不要把这些字段写进配置文件：

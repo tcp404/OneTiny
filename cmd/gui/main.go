@@ -34,7 +34,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	runtimeState := runtime.New(runtime.SnapshotFromConfig(runtimeConfigFromConfig(cfg), runtime.NewProcess()))
+	runtimeState := runtime.New(runtime.SnapshotFromConfig(app.RuntimeConfig(cfg), runtime.NewProcess()))
 	logger := accesslog.New(accesslog.DefaultPath())
 	appService := app.NewService(app.Dependencies{
 		ConfigStore: store,
@@ -44,21 +44,5 @@ func main() {
 	})
 	if err := gui.Run(gui.Dependencies{AppService: appService, ConfigDir: configDir}); err != nil {
 		log.Fatal(err)
-	}
-}
-
-func runtimeConfigFromConfig(cfg config.Config) runtime.PersistentConfig {
-	sizeBytes, _ := config.ParseByteSize(cfg.ScratchMaxItemSize)
-	return runtime.PersistentConfig{
-		RootPath:            cfg.RootPath,
-		Port:                cfg.Port,
-		MaxLevel:            cfg.MaxLevel,
-		IsAllowUpload:       cfg.IsAllowUpload,
-		IsSecure:            cfg.IsSecure,
-		Username:            cfg.Username,
-		PasswordHash:        cfg.PasswordHash,
-		ScratchMaxItems:     cfg.ScratchMaxItems,
-		ScratchMaxItemSize:  cfg.ScratchMaxItemSize,
-		ScratchMaxItemBytes: sizeBytes,
 	}
 }

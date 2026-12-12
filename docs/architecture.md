@@ -49,6 +49,7 @@ cmd/cli
   -> internal/runtime
   -> internal/server
   -> internal/updater
+  -> internal/app（仅复用持久化配置映射 RuntimeConfig）
   -> internal/app/validation
 
 cmd/gui

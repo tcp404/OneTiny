@@ -268,18 +268,7 @@ scratch:
 	if err != nil {
 		t.Fatalf("Load config: %v", err)
 	}
-	rt := runtime.New(runtime.SnapshotFromConfig(runtime.PersistentConfig{
-		RootPath:            cfg.RootPath,
-		Port:                cfg.Port,
-		MaxLevel:            cfg.MaxLevel,
-		IsAllowUpload:       cfg.IsAllowUpload,
-		IsSecure:            cfg.IsSecure,
-		Username:            cfg.Username,
-		PasswordHash:        cfg.PasswordHash,
-		ScratchMaxItems:     cfg.ScratchMaxItems,
-		ScratchMaxItemSize:  cfg.ScratchMaxItemSize,
-		ScratchMaxItemBytes: 10 * 1024 * 1024,
-	}, runtime.Process{IP: "127.0.0.1", Pwd: root, SessionVal: "session"}))
+	rt := runtime.New(runtime.SnapshotFromConfig(app.RuntimeConfig(cfg), runtime.Process{IP: "127.0.0.1", Pwd: root, SessionVal: "session"}))
 	logger := accesslog.New(filepath.Join(t.TempDir(), "access.log"))
 	deps := app.Dependencies{
 		ConfigStore: store,

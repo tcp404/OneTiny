@@ -1,125 +1,29 @@
 set dotenv-load := true
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-default_version := `go run ./tools/buildtool current-version`
-version := env("VERSION", default_version)
-target := env("TARGET", "")
-
-alias g := build-gui
-alias c := dev-clean
-alias gui := build-gui
-alias cli := build-cli
-
 [default]
-[doc("List available recipes")]
-[group("Main")]
+[private]
+[doc("列出本地开发命令")]
 help:
-    @just --list --no-aliases
+    @just --list
 
+[doc("从当前源码启动桌面界面")]
+run-gui:
+    go run ./cmd/gui
 
+[doc("从当前源码运行 CLI，原样传递子命令和参数")]
+[positional-arguments]
+run-cli *args:
+    go run ./cmd/cli "$@"
 
-[doc("Build GUI binary and refresh build/bin")]
-[group("Build")]
-build-gui target=target:
-    task build:gui TARGET="{{ target }}" VERSION="{{ version }}"
-    go run ./tools/buildtool copy-file --src "$(go run ./tools/buildtool metadata --target "{{ target }}" --kind gui --field binary-path)" --dst "build/bin/$(go run ./tools/buildtool metadata --target "{{ target }}" --kind gui --field binary-name)"
-
-[doc("Build CLI binary and refresh build/bin")]
-[group("Build")]
-build-cli target=target:
-    task build:cli TARGET="{{ target }}" VERSION="{{ version }}"
-    go run ./tools/buildtool copy-file --src "$(go run ./tools/buildtool metadata --target "{{ target }}" --kind cli --field binary-path)" --dst "build/bin/$(go run ./tools/buildtool metadata --target "{{ target }}" --kind cli --field binary-name)"
-
-
-
-[doc("Produce the installable CLI artifact for TARGET")]
-[group("Build")]
-package-cli target=target:
-    task package:cli TARGET="{{ target }}" VERSION="{{ version }}"
-
-[doc("Produce the installable GUI artifact for TARGET")]
-[group("Build")]
-package-gui target=target:
-    task package:gui TARGET="{{ target }}" VERSION="{{ version }}"
-
-
-
-[doc("Build and archive CLI release artifact")]
-[group("Build")]
-dist-cli target=target:
-    task dist:cli TARGET="{{ target }}" VERSION="{{ version }}"
-
-[doc("Build and archive GUI release artifact")]
-[group("Build")]
-dist-gui target=target:
-    task dist:gui TARGET="{{ target }}" VERSION="{{ version }}"
-
-[doc("Generate release checksums")]
-[group("Build")]
-dist-checksums:
-    task dist:checksums
-
-
-
-[doc("Build release GUI artifact for TARGET and update checksums")]
-[group("Build")]
-release target=target:
-    task release TARGET="{{ target }}" VERSION="{{ version }}"
-
-
-
-[doc("Remove build and dist artifacts")]
-[group("Dev")]
-dev-clean:
-    task dev:clean
-
-[doc("Show computed build settings")]
-[group("Dev")]
-dev-info target=target:
-    task dev:info TARGET="{{ target }}" VERSION="{{ version }}"
-
-
-
-[doc("Format Go source files")]
-[group("Quality")]
-go-format:
-    task go:format
-
-[doc("Apply Go source modernization fixes")]
-[group("Quality")]
-go-fix:
-    task go:fix
-
-[doc("Run Go lint baseline")]
-[group("Quality")]
-go-lint:
-    task go:lint
-
-[doc("Run Go tests")]
-[group("Quality")]
-go-test:
-    task go:test
-
-
-
-[doc("Run baseline checks")]
-[group("Quality")]
+[doc("运行静态检查、全量测试并编译 CLI 和 GUI")]
 check:
     task check
 
-[doc("Run required checks before commit")]
-[group("Quality")]
-check-precommit:
-    task check:precommit
+[doc("生成当前平台的桌面应用；macOS 产物为 build/bin/OneTiny.app")]
+package-gui:
+    task package:gui
 
-[doc("Run required checks before push")]
-[group("Quality")]
-check-prepush:
-    task check:prepush
-
-
-
-[doc("Install repository Git hooks")]
-[group("Quality")]
-hooks-install:
-    task hooks:install
+[doc("生成当前平台的 GUI 分发 ZIP")]
+dist-gui:
+    task dist:gui

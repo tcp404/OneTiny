@@ -40,7 +40,7 @@ GUI artifact 命名：
 onetiny-gui-<platform-label>.zip
 ```
 
-checksum 文件固定为：
+本地开发不需要校验清单。分发时如需为 `dist/` 下已有的 ZIP 生成 SHA-256 清单，直接运行 `task dist:checksums`；这不会重新打包或发布应用。默认输出路径为：
 
 ```text
 dist/onetiny-checksums.txt
@@ -48,20 +48,19 @@ dist/onetiny-checksums.txt
 
 ## 常用命令
 
-本地优先使用 `just`：
+在仓库根目录执行 `just` 可查看五个日常开发入口：
 
-```bash
-rtk just dev-info
-rtk just check
-rtk just cli
-rtk just gui
-rtk go run ./cmd/gui
-rtk just hooks-install
-rtk just check-precommit
-rtk just check-prepush
-```
+| 命令 | 用途 |
+| --- | --- |
+| `just run-gui` | 直接运行当前源码的桌面界面，不需要先打包。 |
+| `just run-cli --help` | 运行当前源码的 CLI；子命令和参数原样传递，例如 `just run-cli config --help`。 |
+| `just check` | 静态检查、全量测试，并编译 CLI 和 GUI。 |
+| `just package-gui` | 打当前平台的应用包。在 Mac 上可接着执行 `open "$PWD/build/bin/OneTiny.app"`。 |
+| `just dist-gui` | 生成当前平台的 GUI 分发 ZIP。 |
 
-需要复现 CI 时使用 `task`：
+原先的 `just gui` / `just cli` 是只编译、不启动的别名，现已移除。只需编译时直接用 `task build:gui` / `task build:cli`，产物位置见 `task dev:info`。安装钩子、提交前检查和推送前检查分别用 `task hooks:install`、`task check:precommit` 和 `task check:prepush`。
+
+指定目标平台、版本或复现 CI 时，直接使用 `task`：
 
 ```bash
 rtk task dev:info TARGET=windows-amd64

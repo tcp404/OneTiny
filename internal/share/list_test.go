@@ -31,7 +31,7 @@ func TestListEntryMetadataErrors(t *testing.T) {
 	}{{"removed", fs.ErrNotExist, true}, {"unreadable", fs.ErrPermission, false}} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := []os.DirEntry{unreadableEntry{entries[0], &fs.PathError{Op: "stat", Path: "other", Err: tc.err}}, entries[0]}
-			got, err := listEntries(root, root, input)
+			got, err := listEntries(input)
 			if tc.skip {
 				if err != nil || len(got) != 1 || got[0].Name != "keep" {
 					t.Fatalf("listing = %+v, err %v", got, err)

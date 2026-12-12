@@ -8,46 +8,34 @@ import (
 	"strings"
 
 	"github.com/tcp404/OneTiny/internal/kit/safepath"
-	"github.com/tcp404/OneTiny/internal/server/routepath"
-	"github.com/tcp404/eutil"
 )
 
-var BufferLimit = 512 * eutil.KB
-
 type Entry struct {
-	Size          string
-	IsDir         bool
-	DeviceAbsPath string
-	URLRelPath    string
-	Name          string
-}
-
-type Breadcrumb struct {
-	Name    string
-	URL     string
-	Current bool
+	Size  int64
+	IsDir bool
+	Name  string
 }
 
 func ParseWildcardFilename(filename string) string {
-	if filename == "" || filename == routepath.Root {
-		return routepath.Root
+	if filename == "" || filename == "/" {
+		return "/"
 	}
 	return strings.TrimPrefix(filename, "/")
 }
 
 func CleanRelPath(filePath string) string {
-	if filePath == routepath.Root {
-		return routepath.Root
+	if filePath == "/" {
+		return "/"
 	}
 	cleaned := filepath.Clean(filePath)
 	if cleaned == "." {
-		return routepath.Root
+		return "/"
 	}
 	return cleaned
 }
 
 func IsDir(rootPath, filePath string) bool {
-	if filePath == routepath.Root {
+	if filePath == "/" {
 		return true
 	}
 	target, ok := safepath.ResolveExistingWithinRoot(rootPath, filePath)
@@ -96,21 +84,16 @@ func PathExists(path string) bool {
 	return err == nil
 }
 
-func List(rootPath, absPath string) ([]Entry, error) {
+func List(absPath string) ([]Entry, error) {
 	dirEntries, err := os.ReadDir(absPath)
 	if err != nil {
 		return nil, err
 	}
 
-	return listEntries(rootPath, absPath, dirEntries)
+	return listEntries(dirEntries)
 }
 
-func listEntries(rootPath, absPath string, dirEntries []os.DirEntry) ([]Entry, error) {
-	relPath, err := filepath.Rel(rootPath, absPath)
-	if err != nil {
-		relPath = strings.TrimPrefix(absPath, rootPath)
-	}
-	relPath = filepath.ToSlash(relPath)
+func listEntries(dirEntries []os.DirEntry) ([]Entry, error) {
 	entries := make([]Entry, 0, len(dirEntries))
 
 	for _, f := range dirEntries {
@@ -122,22 +105,10 @@ func listEntries(rootPath, absPath string, dirEntries []os.DirEntry) ([]Entry, e
 			return nil, err
 		}
 		size := info.Size()
-		deviceAbsPath := filepath.Join(absPath, f.Name())
-		urlRelPath := path.Join(routepath.FileGroupPrefix, relPath, f.Name())
-		isDir := f.Type().IsDir()
-
-		if isDir {
+		if info.IsDir() {
 			size = 0
-			deviceAbsPath += string(filepath.Separator)
-			urlRelPath += string(filepath.Separator)
 		}
-		entries = append(entries, Entry{
-			DeviceAbsPath: deviceAbsPath,
-			URLRelPath:    urlRelPath,
-			Name:          f.Name(),
-			Size:          eutil.SizeFmt(size),
-			IsDir:         isDir,
-		})
+		entries = append(entries, Entry{Name: f.Name(), Size: size, IsDir: info.IsDir()})
 	}
 	sort.SliceStable(entries, func(i, j int) bool {
 		if entries[i].IsDir != entries[j].IsDir {
@@ -148,34 +119,6 @@ func listEntries(rootPath, absPath string, dirEntries []os.DirEntry) ([]Entry, e
 	return entries, nil
 }
 
-func BuildBreadcrumbs(rel string) []Breadcrumb {
-	cleanRel := strings.Trim(filepath.ToSlash(rel), "/")
-	if cleanRel == "" || rel == routepath.Root {
-		return []Breadcrumb{{
-			Name:    "根目录",
-			URL:     routepath.FileGroupPrefix + "/?action=view",
-			Current: true,
-		}}
-	}
-
-	parts := strings.Split(cleanRel, "/")
-	crumbs := make([]Breadcrumb, 0, len(parts)+1)
-	crumbs = append(crumbs, Breadcrumb{
-		Name: "根目录",
-		URL:  routepath.FileGroupPrefix + "/?action=view",
-	})
-
-	for i, part := range parts {
-		joined := path.Join(parts[:i+1]...)
-		crumbs = append(crumbs, Breadcrumb{
-			Name:    part,
-			URL:     path.Join(routepath.FileGroupPrefix, joined) + "/?action=view",
-			Current: i == len(parts)-1,
-		})
-	}
-	return crumbs
-}
-
 func SafeUploadFilename(filename string) (string, bool) {
 	base := path.Base(strings.ReplaceAll(filename, "\\", "/"))
 	base = filepath.Base(base)
@@ -183,13 +126,4 @@ func SafeUploadFilename(filename string) (string, bool) {
 		return "", false
 	}
 	return base, true
-}
-
-func ContentLen(absPath string) int64 {
-	var contentLen int64 = -1
-	info, err := os.Stat(absPath)
-	if err == nil {
-		contentLen = info.Size()
-	}
-	return contentLen
 }

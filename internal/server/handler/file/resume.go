@@ -22,6 +22,7 @@ import (
 	"github.com/tcp404/OneTiny/internal/accesslog"
 	"github.com/tcp404/OneTiny/internal/kit/safepath"
 	"github.com/tcp404/OneTiny/internal/runtime"
+	"github.com/tcp404/OneTiny/internal/server/middleware"
 	"github.com/tcp404/OneTiny/internal/share"
 )
 
@@ -318,7 +319,7 @@ func (u *uploads) finish(c *gin.Context, s *partialUpload, target string) {
 		if os.Remove(s.temp) == nil {
 			s.temp = ""
 		}
-		logRequestEvent(c, accesslog.EventUpload, accesslog.ResultSuccess, 204)
+		middleware.Report(c, accesslog.EventUpload, accesslog.ResultSuccess)
 	}
 	c.Header("Upload-Complete", "true")
 	c.Status(204)

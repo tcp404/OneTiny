@@ -14,9 +14,11 @@ import (
 	"github.com/tcp404/OneTiny/internal/accesslog"
 	"github.com/tcp404/OneTiny/internal/kit/progress"
 	"github.com/tcp404/OneTiny/internal/server/handler"
+	"github.com/tcp404/OneTiny/internal/server/middleware"
 )
 
 func serveRegularFile(c *gin.Context, abs, rel string, download bool, output io.Writer) {
+	middleware.Report(c, accesslog.EventDownload, accesslog.ResultFailure)
 	src, err := os.Open(abs)
 	if err != nil {
 		handler.ErrorHandle(c, err.Error())
@@ -31,7 +33,6 @@ func serveRegularFile(c *gin.Context, abs, rel string, download bool, output io.
 	// Hash the same open file: size and mtime alone do not distinguish replacements.
 	hash := sha256.New()
 	if n, err := io.Copy(hash, io.NewSectionReader(src, 0, info.Size())); err != nil || n != info.Size() {
-		logDownloadFailure(c)
 		c.Status(http.StatusInternalServerError)
 		return
 	}
@@ -46,7 +47,7 @@ func serveRegularFile(c *gin.Context, abs, rel string, download bool, output io.
 	if status >= 400 || w.failed || (w.expected > 0 && w.sent != w.expected) {
 		result = accesslog.ResultFailure
 	}
-	logRequestEvent(c, accesslog.EventDownload, result, status)
+	middleware.Report(c, accesslog.EventDownload, result)
 }
 
 // Count only bytes actually written, not seeks and MIME sniffing by ServeContent.
@@ -80,45 +81,9 @@ func (w *downloadWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func logRequestEvent(c *gin.Context, event, result string, status int) {
-	logger := accessLogger(c)
-	if logger == nil {
-		return
-	}
-	_ = logger.Write(accesslog.Event{ClientIP: clientIP(c), Method: method(c), Event: event, Path: requestPath(c), Status: status, Result: result})
-}
-func accessLogger(c *gin.Context) *accesslog.Logger {
-	if c == nil {
-		return nil
-	}
-	value, _ := c.Get(accesslog.ContextKey)
-	logger, _ := value.(*accesslog.Logger)
-	return logger
-}
-func logDownloadFailure(c *gin.Context) {
-	logRequestEvent(c, accesslog.EventDownload, accesslog.ResultFailure, http.StatusInternalServerError)
-}
 func writeDownloadError(c *gin.Context) {
 	if c == nil || (c.Writer != nil && c.Writer.Written()) {
 		return
 	}
 	c.Status(http.StatusInternalServerError)
-}
-func clientIP(c *gin.Context) string {
-	if c == nil {
-		return ""
-	}
-	return c.ClientIP()
-}
-func method(c *gin.Context) string {
-	if c == nil || c.Request == nil {
-		return ""
-	}
-	return c.Request.Method
-}
-func requestPath(c *gin.Context) string {
-	if c == nil || c.Request == nil || c.Request.URL == nil {
-		return ""
-	}
-	return c.Request.URL.Path
 }

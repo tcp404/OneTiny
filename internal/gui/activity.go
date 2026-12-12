@@ -2,6 +2,7 @@ package gui
 
 import (
 	"github.com/egoist/mygo/ui"
+	"github.com/tcp404/OneTiny/internal/accesslog"
 	"github.com/tcp404/OneTiny/internal/app"
 	"strconv"
 )
@@ -17,6 +18,9 @@ func (p *panel) logPage(c *ui.Context) {
 	})
 	ui.Row(c).Gap(8).Children(func() {
 		ui.PrimaryButton(c, "筛选 / 刷新").Disabled(p.busy).OnClick(p.refreshLogs)
+		ui.Button(c, "更早一页").Disabled(p.busy || p.logResults.Next == nil).OnClick(func() {
+			p.loadLogPage(p.logFilter, p.logResults.Next)
+		})
 		ui.Button(c, "导出 CSV").Disabled(p.busy).OnClick(p.exportLogs)
 		ui.Button(c, "清空日志").Disabled(p.busy).OnClick(func() {
 			p.ask("确定清空所有访问日志？此操作不能撤销。", "确认清空", func() {
@@ -24,7 +28,7 @@ func (p *panel) logPage(c *ui.Context) {
 					err := p.service.ClearLogs()
 					return func() {
 						if err == nil {
-							p.logs = nil
+							p.logResults = app.LogPage{}
 						}
 						p.result(err, "已清空日志")
 					}
@@ -32,14 +36,17 @@ func (p *panel) logPage(c *ui.Context) {
 			})
 		})
 	})
-	if len(p.logs) == 0 {
+	if p.status.DroppedLogs > 0 {
+		ui.Text(c, "本进程未写入日志："+strconv.FormatUint(p.status.DroppedLogs, 10)+" 条")
+	}
+	if len(p.logResults.Entries) == 0 {
 		ui.Text(c, "暂无匹配的访问日志").TextColor(c.Theme().TextMuted)
 		return
 	}
-	cols := []ui.TableColumn{{Title: "时间", Width: 148}, {Title: "客户端 IP", Width: 112}, {Title: "方法", Width: 58}, {Title: "事件", Width: 70}, {Title: "路径"}, {Title: "状态", Width: 52}, {Title: "结果", Width: 80}}
-	ui.Table(c, nil, cols, len(p.logs), func(i, j int) {
-		e := p.logs[i]
-		values := [7]string{e.Time.Local().Format("2006-01-02 15:04:05"), e.ClientIP, e.Method, e.Event, e.Path, strconv.Itoa(e.Status), e.Result}
+	cols := []ui.TableColumn{{Title: "时间", Width: 148}, {Title: "客户端 IP", Width: 112}, {Title: "方法", Width: 58}, {Title: "事件", Width: 70}, {Title: "路径"}, {Title: "状态", Width: 52}, {Title: "结果", Width: 80}, {Title: "类别", Width: 56}, {Title: "请求 ID", Width: 130}}
+	ui.Table(c, nil, cols, len(p.logResults.Entries), func(i, j int) {
+		e := p.logResults.Entries[i]
+		values := [...]string{e.Time.Local().Format("2006-01-02 15:04:05"), e.ClientIP, e.Method, e.Event, e.Path, strconv.Itoa(e.Status), e.Result, e.Kind, e.RequestID}
 		ui.Text(c, values[j])
 	}).Grow(1)
 }
@@ -49,11 +56,16 @@ func (p *panel) refreshLogs() {
 		p.result(err, "")
 		return
 	}
+	p.loadLogPage(f, nil)
+}
+func (p *panel) loadLogPage(f app.LogFilterDTO, cursor *accesslog.Cursor) {
 	p.run(func() func() {
-		entries, err := p.service.GetLogs(f)
+		page, err := p.service.GetLogs(f, cursor)
 		return func() {
 			if err == nil {
-				p.logs = entries
+				p.logResults = page
+				p.logFilter = f
+				p.status.DroppedLogs = page.Dropped
 			}
 			p.result(err, "")
 		}

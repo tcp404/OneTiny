@@ -27,7 +27,8 @@ OneTiny 是一个局域网文件共享工具，同时提供 CLI 和 GUI 两个�
 - `internal/share/`：文件系统路径规则与目录列举，只返回条目名称、类型、字节数；不依赖 HTTP 路由。文件请求由 `internal/server/handler/file.ServeSharedPath` 分派：目录页面在 HTTP 层生成 URL 和面包屑，普通文件独立处理 Range/ETag，子目录下载使用完成的临时 ZIP。
 - `internal/scratch/`：临时列表领域逻辑，负责进程内文本/图片 item、hash ID、去重、容量淘汰和大小限制。
 - `internal/security/`：密码哈希、凭据校验等安全规则。
-- `internal/accesslog/`：访问日志读写和过滤。
+- `internal/accesslog/`：只负责 JSONL 的写入、按容量轮转、分页快照和遍历，不依赖 Gin。HTTP 中间件统一生成请求 ID、采集对端地址、URL 路径（不含查询串）和实际状态，分别记录 `http` 请求与 `action` 业务结果；handler 只报告业务事实。旧日志不强行推断类别或 ID。
+- CLI/GUI 可同时访问同一日志。操作系统文件锁保护追加、轮转、清空和快照创建；快照固定打开的卷及其长度后立即释放锁，翻页或导出不占用写锁。CSV 导出不覆盖卷或锁文件。写失败不打断请求，按进程累计并限频告警。
 - `internal/defaults/`：默认值常量。
 - `internal/version/`：版本号注入点。
 - `internal/kit/`：小而稳定的通用工具。新增工具必须有明确复用点，不能成为杂物间。

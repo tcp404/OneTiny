@@ -1,12 +1,9 @@
 package app
 
 import (
-	"encoding/csv"
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -264,65 +261,6 @@ func (s *Service) SetCredentials(patch CredentialPatchDTO) (StatusDTO, error) {
 	return s.statusLocked(), nil
 }
 
-func (s *Service) GetLogs(filter LogFilterDTO) ([]LogEntryDTO, error) {
-	events, err := s.logger.Read(accesslog.Filter{
-		Event: filter.Event,
-		Since: timeValue(filter.Since),
-		Until: timeValue(filter.Until),
-	})
-	if err != nil {
-		return nil, err
-	}
-	return logEntriesFromEvents(events), nil
-}
-
-func (s *Service) ClearLogs() error {
-	return s.logger.Clear()
-}
-
-func (s *Service) ExportLogs(path string, filter LogFilterDTO) error {
-	if strings.TrimSpace(path) == "" {
-		return ErrInvalidExportPath
-	}
-	if info, err := os.Stat(path); err == nil && info.IsDir() {
-		return ErrInvalidExportPath
-	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	entries, err := s.GetLogs(filter)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	file, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-
-	writer := csv.NewWriter(file)
-	if err := writer.Write([]string{"time", "client_ip", "method", "event", "path", "status", "result"}); err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		if err := writer.Write([]string{
-			entry.Time.Format(time.RFC3339),
-			entry.ClientIP,
-			entry.Method,
-			entry.Event,
-			entry.Path,
-			strconv.Itoa(entry.Status),
-			entry.Result,
-		}); err != nil {
-			return err
-		}
-	}
-	writer.Flush()
-	return writer.Error()
-}
-
 func (s *Service) statusLocked() StatusDTO {
 	snapshot := s.runtime.Snapshot()
 	running := s.manager.Running()
@@ -338,7 +276,8 @@ func (s *Service) statusLocked() StatusDTO {
 		Config:              s.configDTOLocked(snapshot),
 		HasCredentials:      hasCredentials(snapshot),
 		ConfigPath:          s.configStore.Path(),
-		AccessLogPath:       accesslog.DefaultPath(),
+		AccessLogPath:       s.logger.Path(),
+		DroppedLogs:         s.logger.Dropped(),
 		PortRestartRequired: s.portRestartRequired,
 		LastError:           s.lastErr,
 	}
@@ -510,7 +449,8 @@ func logEntriesFromEvents(events []accesslog.Event) []LogEntryDTO {
 	entries := make([]LogEntryDTO, len(events))
 	for i, event := range events {
 		entries[i] = LogEntryDTO{
-			Time:     event.Time,
+			Time: event.Time,
+			Kind: event.Kind, RequestID: event.RequestID,
 			ClientIP: event.ClientIP,
 			Method:   event.Method,
 			Event:    event.Event,

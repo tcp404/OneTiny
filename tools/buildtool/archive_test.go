@@ -4,8 +4,10 @@ import (
 	"archive/zip"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -57,6 +59,48 @@ func TestWriteChecksumsUsesSortedZipNames(t *testing.T) {
 	}
 	if string(got) != want {
 		t.Fatalf("checksum file = %q, want %q", string(got), want)
+	}
+}
+
+func TestWriteChecksumsMillionA(t *testing.T) {
+	dir := t.TempDir()
+	// SHA-256's published million-'a' test vector spans many read buffers.
+	writeTestFile(t, filepath.Join(dir, "large.zip"), strings.Repeat("a", 1_000_000))
+	manifest := filepath.Join(dir, "checksums.txt")
+	if err := WriteChecksums(dir, manifest); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0  large.zip\n"
+	if string(got) != want {
+		t.Fatalf("manifest = %q, want %q", got, want)
+	}
+}
+
+func BenchmarkWriteChecksums(b *testing.B) {
+	for _, mib := range []int64{1, 32} {
+		b.Run(fmt.Sprintf("%dMiB", mib), func(b *testing.B) {
+			dir := b.TempDir()
+			name := filepath.Join(dir, "artifact.zip")
+			if err := os.WriteFile(name, nil, 0o600); err != nil {
+				b.Fatal(err)
+			}
+			size := mib << 20
+			if err := os.Truncate(name, size); err != nil {
+				b.Fatal(err)
+			}
+			manifest := filepath.Join(dir, "checksums.txt")
+			b.ReportAllocs()
+			b.SetBytes(size)
+			for b.Loop() {
+				if err := WriteChecksums(dir, manifest); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }
 

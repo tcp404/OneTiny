@@ -27,7 +27,7 @@ func TestScratchRouteRequiresLoginWhenSecure(t *testing.T) {
 	})
 	router := gin.New()
 	middleware.Setup(router, rt, nil)
-	if err := Setup(router, store); err != nil {
+	if err := Setup(t.Context(), router, store, rt); err != nil {
 		t.Fatalf("Setup returned error: %v", err)
 	}
 

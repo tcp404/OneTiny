@@ -173,7 +173,7 @@ func (m *Manager) RestartWithSnapshot(snapshot runtime.Snapshot, commit func() e
 	defer func() {
 		if closeNext {
 			_ = nextListener.Close()
-			_ = nextSrv.Close()
+			_ = nextSrv.Shutdown(context.Background())
 		}
 	}()
 
@@ -291,13 +291,14 @@ func prepareServer(snapshot runtime.Snapshot, rt *runtime.Runtime, logger *acces
 func defaultBuildHTTPServer(listener net.Listener, rt *runtime.Runtime, logger *accesslog.Logger, scratchStore *scratch.Store) (*http.Server, error) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
-	if err := setupEngine(r, rt, logger, scratchStore); err != nil {
+	life, cancel := context.WithCancel(context.Background())
+	if err := setupEngine(life, r, rt, logger, scratchStore); err != nil {
+		cancel()
 		return nil, err
 	}
-	return &http.Server{
-		Addr:    listener.Addr().String(),
-		Handler: r,
-	}, nil
+	srv := &http.Server{Addr: listener.Addr().String(), Handler: r}
+	srv.RegisterOnShutdown(cancel)
+	return srv, nil
 }
 
 func shutdownPrevious(srv *http.Server, listener net.Listener, done <-chan error) error {

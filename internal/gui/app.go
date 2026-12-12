@@ -1,149 +1,120 @@
 package gui
 
 import (
-	"embed"
-	"io/fs"
-	stdruntime "runtime"
-	"sync/atomic"
+	"log"
+	"runtime"
 
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 	appsvc "github.com/tcp404/OneTiny/internal/app"
-	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/tcp404/OneTiny/internal/version"
+	"github.com/tcp404/OneTiny/resource"
 )
-
-const singleInstanceID = "com.tcp404.onetiny.gui"
 
 type Dependencies struct {
 	AppService *appsvc.Service
 	ConfigDir  string
 }
 
-func Run(assets embed.FS, deps Dependencies) error {
-	service := NewService(deps.AppService, nil)
-	var quitting atomic.Bool
-
-	var app *application.App
-	var window application.Window
-	openPanel := func() {
-		if window == nil {
-			return
-		}
-		window.Show().Focus()
+func Run(deps Dependencies) error {
+	desktop := mygo.App
+	desktop.SetName("OneTiny")
+	desktop.SetVersion(version.Version)
+	if !desktop.RequestSingleInstanceLock() {
+		return nil
 	}
-	app = application.New(newApplicationOptions(service, assets, func() bool {
-		if !quitting.Load() && !service.requestQuit(func() {
-			quitting.Store(true)
-			app.Quit()
-		}) {
-			return false
-		}
-		quitting.Store(true)
-		service.shutdown()
-		return true
-	}, service.shutdown, openPanel))
-	app.SetIcon(appIcon)
-
-	window = app.Window.NewWithOptions(newMainWindowOptions())
-	service.setDialogAdapter(NewWailsDialogAdapter(app, window, deps.ConfigDir))
-	service.setQuitForUpdate(func() {
-		quitting.Store(true)
-		service.shutdown()
-		app.Quit()
-	})
-
-	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if quitting.Load() {
-			return
-		}
-		event.Cancel()
-		window.Hide()
-	})
-
-	quit := func() {
-		if stdruntime.GOOS == "windows" {
-			if status, err := service.GetStatus(); err == nil && status.Running {
-				openPanel()
-			}
-		}
-		if !service.requestQuit(func() {
-			quitting.Store(true)
-			app.Quit()
-		}) {
-			return
-		}
-		quitting.Store(true)
-		app.Quit()
+	appIcon, err := resource.FS.ReadFile("logo/logo.png")
+	if err != nil {
+		return err
 	}
-
-	tray := app.SystemTray.New()
-	tray.SetTooltip("OneTiny")
-	tray.SetIcon(appIcon)
-	tray.SetDarkModeIcon(appIcon)
-	tray.AttachWindow(window).WindowOffset(8)
-	tray.OnClick(openPanel)
-	tray.OnRightClick(tray.ShowMenu)
-
-	menu := app.NewMenu()
-	menu.Add("打开面板").OnClick(func(_ *application.Context) {
-		openPanel()
+	dialogs := &nativeDialogs{configDir: deps.ConfigDir}
+	service := NewService(deps.AppService, dialogs)
+	p, err := newPanel(service)
+	if err != nil {
+		return err
+	}
+	var win *mygo.Window
+	var quitting, asking bool // accessed only on the main thread
+	show := func() {
+		if win != nil {
+			win.Show()
+			win.Focus()
+		}
+	}
+	desktop.OnSecondInstance(func([]string, string) { show() })
+	desktop.OnActivate(func(visible bool) {
+		if !visible {
+			show()
+		}
 	})
-	menu.AddSeparator()
-	menu.Add("退出").OnClick(func(_ *application.Context) {
-		quit()
-	})
-	tray.SetMenu(menu)
-
-	return app.Run()
-}
-
-func newApplicationOptions(service *Service, assets fs.FS, shouldQuit func() bool, onShutdown func(), onSecondInstanceLaunch func()) application.Options {
-	return application.Options{
-		Name:        "OneTiny",
-		Description: "OneTiny 桌面控制面板",
-		Icon:        appIcon,
-		Services: []application.Service{
-			application.NewService(service),
-		},
-		Assets: application.AssetOptions{
-			Handler: application.BundledAssetFileServer(assets),
-		},
-		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: false,
-		},
-		Windows: application.WindowsOptions{
-			DisableQuitOnLastWindowClosed: true,
-		},
-		Linux: application.LinuxOptions{
-			DisableQuitOnLastWindowClosed: true,
-		},
-		ShouldQuit: func() bool {
-			if shouldQuit != nil {
-				return shouldQuit()
-			}
-			return true
-		},
-		OnShutdown: onShutdown,
-		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: singleInstanceID,
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
-				if onSecondInstanceLaunch != nil {
-					onSecondInstanceLaunch()
+	desktop.OnBeforeQuit(func(e *mygo.QuitEvent) {
+		if quitting || e.SessionEnding {
+			quitting = true
+			return
+		}
+		if p.busy || asking {
+			e.PreventDefault()
+			show()
+			return
+		}
+		if !p.status.Running {
+			quitting = true
+			return
+		}
+		e.PreventDefault()
+		show()
+		asking = true
+		go func() {
+			ok, err := dialogs.confirm("退出 OneTiny", "共享服务仍在运行，退出会停止共享。", "停止共享并退出")
+			win.Update(func() {
+				asking = false
+				if err != nil {
+					p.notice = err.Error()
 				}
-			},
-		},
-	}
-}
-
-func newMainWindowOptions() application.WebviewWindowOptions {
-	return application.WebviewWindowOptions{
-		Title:      "OneTiny",
-		Width:      960,
-		Height:     680,
-		MinWidth:   820,
-		MinHeight:  560,
-		StartState: application.WindowStateNormal,
-		Linux: application.LinuxWindow{
-			Icon: appIcon,
-		},
-	}
+				if ok && err == nil {
+					quitting = true
+					desktop.Quit()
+				}
+			})
+		}()
+	})
+	desktop.OnQuitCanceled(func() { quitting = false })
+	desktop.OnQuit(service.shutdown)
+	desktop.WhenReady(func() {
+		win = mygo.NewWindow(mygo.WindowOptions{Title: "OneTiny", Width: 960, Height: 680, MinWidth: 820, MinHeight: 560, Content: ui.View(p.view)})
+		dialogs.window = win
+		p.launch = func(work func() func()) { go func() { done := work(); win.Update(done) }() }
+		service.setQuitForUpdate(func() { mygo.RunOnMain(func() { quitting = true; desktop.Quit() }) })
+		_ = win.SetIcon(appIcon)
+		_ = desktop.Dock.SetIcon(appIcon)
+		menu := mygo.NewMenu([]*mygo.MenuItem{
+			{Label: "打开面板", Click: func(*mygo.MenuItem, *mygo.Window) { show() }}, mygo.Separator(), {Label: "退出", Role: mygo.RoleQuit},
+		})
+		opts := mygo.TrayOptions{ID: "onetiny", ToolTip: "OneTiny", Icon: appIcon}
+		if runtime.GOOS == "linux" {
+			opts.Menu = menu
+		} // AppIndicator requires an attached menu.
+		tray, trayErr := mygo.NewTray(opts)
+		if trayErr != nil {
+			log.Printf("系统托盘不可用: %v", trayErr)
+		} else {
+			tray.OnClick(show)
+			if runtime.GOOS != "linux" {
+				tray.OnRightClick(func() { tray.SetMenu(menu); tray.PopUpMenu(); tray.SetMenu(nil) })
+			}
+		}
+		win.OnClose(func(e *mygo.CloseEvent) {
+			if quitting {
+				return
+			}
+			e.PreventDefault()
+			if trayErr == nil {
+				win.Hide()
+			} else {
+				go desktop.Quit()
+			}
+		})
+		p.checkUpdate()
+	})
+	return desktop.Run()
 }

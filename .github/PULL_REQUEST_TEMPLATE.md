@@ -15,7 +15,7 @@
 - [ ] `rtk go test ./...`
 - [ ] `rtk go build ./cmd/cli ./cmd/gui`
 - [ ] `rtk proxy git diff --check`
-- [ ] 前端或 Wails 暴露面变更时：`rtk npm run build --prefix frontend`
+- [ ] 桌面交互变更时：`rtk go test ./internal/gui` 并检查目标平台打包结果
 - [ ] 未运行某项检查时，已在下方说明原因。
 
 未运行检查说明：
@@ -26,7 +26,7 @@
 ## Checklist
 
 - [ ] PR 标题使用 Conventional Commits。
-- [ ] 没有手改 `frontend/bindings/` 或 `internal/gui/webassets/dist/` 这类生成物；如有生成物变更，来源命令已写入 Test Plan。
+- [ ] 没有提交 `build/`、`dist/` 或 Windows `.syso` 等本地打包产物。
 - [ ] 没有绕过 `internal/config.Store` 写配置。
 - [ ] 没有把运行态字段写入 `config.Config`。
 - [ ] 没有恢复 `pkg/`、`internal/conf`、`internal/runtimeconf`、`internal/control`、`internal/handle`、`internal/constant`。

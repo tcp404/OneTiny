@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tcp404/OneTiny/internal/accesslog"
 	"github.com/tcp404/OneTiny/internal/app"
 	"github.com/tcp404/OneTiny/internal/config"
 	"github.com/tcp404/OneTiny/internal/runtime"
@@ -238,10 +239,6 @@ func (d *recordingDialogs) OpenURL(url string) error {
 	return nil
 }
 
-func (d *recordingDialogs) ConfirmQuitWhileRunning(func()) error {
-	return nil
-}
-
 func newTestAppService(t *testing.T) *app.Service {
 	t.Helper()
 	return newTestAppServiceWithDependencies(t, app.Dependencies{})
@@ -283,10 +280,12 @@ scratch:
 		ScratchMaxItemSize:  cfg.ScratchMaxItemSize,
 		ScratchMaxItemBytes: 10 * 1024 * 1024,
 	}, runtime.Process{IP: "127.0.0.1", Pwd: root, SessionVal: "session"}))
+	logger := accesslog.New(filepath.Join(t.TempDir(), "access.log"))
 	deps := app.Dependencies{
 		ConfigStore: store,
 		Runtime:     rt,
-		Manager:     server.NewManager(rt),
+		Logger:      logger,
+		Manager:     server.NewManagerWithDependencies(server.Dependencies{Runtime: rt, AccessLog: logger}),
 	}
 	if overrides.Updater != nil {
 		deps.Updater = overrides.Updater

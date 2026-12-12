@@ -114,7 +114,6 @@ fabric.properties
 ### Linux ###
 *~
 
-frontend/node_modules/
 /onetiny-gui
 bin/
 build/bin/

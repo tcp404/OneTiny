@@ -116,7 +116,7 @@ Mac 用户请将示例中的 `onetiny-cli-linux-x64.zip` 替换为对应的 `one
 
 ### 源码构建
 
-源码构建需要先安装 [Go](https://golang.org)、Node.js、[go-task](https://taskfile.dev/)；GUI 构建还需要 Wails v3 CLI。
+源码构建需要 [Go](https://go.dev/dl/) 1.27.3 或更高版本和 [go-task](https://taskfile.dev/)。桌面控制面板使用 [MyGo](https://github.com/egoist/mygo) 原生控件，不需要 Node.js 或 WebView。
 
 ```bash
 $ git clone https://github.com/tcp404/OneTiny.git

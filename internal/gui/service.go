@@ -19,10 +19,6 @@ func NewService(service *app.Service, dialogs DialogAdapter) *Service {
 	return &Service{service: service, dialogs: dialogs}
 }
 
-func (s *Service) setDialogAdapter(dialogs DialogAdapter) {
-	s.dialogs = dialogs
-}
-
 func (s *Service) setQuitForUpdate(quit func()) {
 	s.quitForUpdate = quit
 }
@@ -122,29 +118,6 @@ func (s *Service) OpenShareAddress() error {
 		return nil
 	}
 	return s.dialogs.OpenURL(address)
-}
-
-func (s *Service) requestQuit(onConfirmed func()) bool {
-	status, err := s.service.GetStatus()
-	if err != nil {
-		return false
-	}
-	if !status.Running {
-		return true
-	}
-	if s.dialogs == nil {
-		return false
-	}
-	err = s.dialogs.ConfirmQuitWhileRunning(func() {
-		s.shutdown()
-		if onConfirmed != nil {
-			onConfirmed()
-		}
-	})
-	if err != nil {
-		return false
-	}
-	return false
 }
 
 func (s *Service) shutdown() {

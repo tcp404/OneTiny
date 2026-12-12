@@ -1,15 +1,13 @@
 {
-  "fixed": {
-    "file_version": "0.6.0"
-  },
-  "info": {
-    "0000": {
-      "ProductVersion": "0.6.0",
+  "RT_GROUP_ICON": {"APP": {"0000": "../../../../resource/logo/logo.png"}},
+  "RT_MANIFEST": {"#1": {"0409": "onetiny.exe.manifest"}},
+  "RT_VERSION": {"#1": {"0000": {
+    "info": {"0000": {
       "CompanyName": "Boii",
       "FileDescription": "OneTiny 桌面控制面板",
       "LegalCopyright": "Copyright (c) 2026 Boii",
       "ProductName": "OneTiny",
       "Comments": "局域网文件共享工具"
-    }
-  }
+    }}
+  }}}
 }

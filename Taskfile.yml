@@ -6,14 +6,9 @@ vars:
   APP_NAME: OneTiny
   BUILD_TOOL: go run ./tools/buildtool
   LOGO_PNG: resource/logo/logo.png
-  APPICON: build/appicon.png
   MAC_ICON: build/darwin/icons.icns
-  WINDOWS_ICON: build/windows/icon.ico
-  RUNTIME_ICON: internal/gui/assets/appicon.png
-  WINDOWS_MANIFEST: internal/gui/assets/windows/wails.exe.manifest
-  WINDOWS_INFO: internal/gui/assets/windows/info.json
+  WINDOWS_RESOURCES: internal/gui/assets/windows/info.json
   MAC_INFO_TEMPLATE: internal/gui/assets/darwin/Info.plist.tmpl
-  FRONTEND_DIR: frontend
   DIST_DIR: dist
   GUI_MAIN: ./cmd/gui
   CLI_MAIN: ./cmd/cli
@@ -49,9 +44,6 @@ tasks:
 
   build:gui:
     desc: Build GUI binary into its dist staging directory
-    deps:
-      - build:frontend
-      - build:icons
     vars:
       TARGET: '{{.TARGET | default .HOST_TARGET}}'
       TARGET_GOOS:
@@ -66,7 +58,7 @@ tasks:
         vars:
           TARGET: '{{.TARGET}}'
       - '{{.BUILD_TOOL}} ensure-dir --path "{{.GUI_STAGING_DIR}}"'
-      - '{{.BUILD_TOOL}} go-build --target "{{.TARGET}}" --kind gui --version "{{.VERSION}}" --output "{{.GUI_BINARY_PATH}}" --package "{{.GUI_MAIN}}"'
+      - '{{.BUILD_TOOL}} go-build --target "{{.TARGET}}" --kind gui --version "{{.VERSION}}" --output "{{.GUI_BINARY_PATH}}" --package "{{.GUI_MAIN}}" --cgo-enabled 0'
       - '{{.BUILD_TOOL}} verify --path "{{.GUI_BINARY_PATH}}" --kind file'
 
 
@@ -216,24 +208,6 @@ tasks:
       - '{{.BUILD_TOOL}} verify --path ".githooks/pre-push" --kind file'
 
 
-  build:frontend:
-    desc: Install and build frontend assets
-    internal: true
-    cmds:
-      - npm install --prefix "{{.FRONTEND_DIR}}"
-      - npm run build --prefix "{{.FRONTEND_DIR}}"
-
-  build:icons:
-    desc: Generate Wails icon assets
-    internal: true
-    cmds:
-      - '{{.BUILD_TOOL}} copy-file --src "{{.LOGO_PNG}}" --dst "{{.RUNTIME_ICON}}"'
-      - '{{.BUILD_TOOL}} ensure-dir --path build --path build/darwin --path build/windows'
-      - '{{.BUILD_TOOL}} copy-file --src "{{.RUNTIME_ICON}}" --dst "{{.APPICON}}"'
-      - wails3 generate icons -input "{{.APPICON}}" -macfilename "{{.MAC_ICON}}" -windowsfilename "{{.WINDOWS_ICON}}"
-      - '{{.BUILD_TOOL}} verify --path "{{.MAC_ICON}}" --kind file'
-      - '{{.BUILD_TOOL}} verify --path "{{.WINDOWS_ICON}}" --kind file'
-
   build:windows-resource:
     desc: Generate Windows GUI syso resources
     internal: true
@@ -243,7 +217,7 @@ tasks:
         sh: '{{.BUILD_TOOL}} metadata --target "{{.TARGET}}" --kind gui --field goarch'
       WINDOWS_SYSO: cmd/gui/rsrc_windows_{{.TARGET_GOARCH}}.syso
     cmds:
-      - wails3 generate syso -arch "{{.TARGET_GOARCH}}" -icon "{{.WINDOWS_ICON}}" -manifest "{{.WINDOWS_MANIFEST}}" -info "{{.WINDOWS_INFO}}" -out "{{.WINDOWS_SYSO}}"
+      - go run github.com/tc-hib/go-winres@v0.3.3 make --arch "{{.TARGET_GOARCH}}" --in "{{.WINDOWS_RESOURCES}}" --out "{{.WINDOWS_SYSO}}" --no-suffix --file-version "{{trimPrefix "v" .VERSION}}" --product-version "{{trimPrefix "v" .VERSION}}"
       - '{{.BUILD_TOOL}} verify --path "{{.WINDOWS_SYSO}}" --kind file'
 
   package:darwin:
@@ -264,6 +238,8 @@ tasks:
       - '{{.BUILD_TOOL}} remove --path "{{.MAC_APP}}"'
       - '{{.BUILD_TOOL}} ensure-dir --path "{{.MAC_APP}}/Contents/MacOS" --path "{{.MAC_APP}}/Contents/Resources"'
       - '{{.BUILD_TOOL}} copy-file --src "{{.GUI_BINARY_PATH}}" --dst "{{.MAC_APP}}/Contents/MacOS/{{.APP_NAME}}"'
+      - '{{.BUILD_TOOL}} ensure-dir --path build/darwin'
+      - sips -s format icns "{{.LOGO_PNG}}" --out "{{.MAC_ICON}}"
       - '{{.BUILD_TOOL}} copy-file --src "{{.MAC_ICON}}" --dst "{{.MAC_APP}}/Contents/Resources/icons.icns"'
       - '{{.BUILD_TOOL}} render-mac-info --src "{{.MAC_INFO_TEMPLATE}}" --dst "{{.MAC_APP}}/Contents/Info.plist" --version "{{.VERSION}}"'
       - codesign --force --deep --sign - "{{.MAC_APP}}"

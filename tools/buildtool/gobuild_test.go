@@ -1,7 +1,8 @@
 package main
 
 import (
-	"reflect"
+	"maps"
+	"slices"
 	"testing"
 )
 
@@ -29,7 +30,7 @@ func TestNewGoBuildPlanSetsTargetEnvAndLdflags(t *testing.T) {
 		"dist/onetiny-gui-windows-x64/OneTiny.exe",
 		"./cmd/gui",
 	}
-	if !reflect.DeepEqual(plan.Args, wantArgs) {
+	if !slices.Equal(plan.Args, wantArgs) {
 		t.Fatalf("Args = %#v, want %#v", plan.Args, wantArgs)
 	}
 
@@ -38,7 +39,7 @@ func TestNewGoBuildPlanSetsTargetEnvAndLdflags(t *testing.T) {
 		"GOARCH":      "amd64",
 		"CGO_ENABLED": "0",
 	}
-	if !reflect.DeepEqual(plan.Env, wantEnv) {
+	if !maps.Equal(plan.Env, wantEnv) {
 		t.Fatalf("Env = %#v, want %#v", plan.Env, wantEnv)
 	}
 }

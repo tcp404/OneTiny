@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/pkg/errors"
@@ -26,7 +26,7 @@ func WriteChecksums(distDir string, outputPath string) error {
 			zipNames = append(zipNames, entry.Name())
 		}
 	}
-	sort.Strings(zipNames)
+	slices.Sort(zipNames)
 
 	var builder strings.Builder
 	for _, name := range zipNames {

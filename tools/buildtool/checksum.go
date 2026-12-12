@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,12 +31,11 @@ func WriteChecksums(distDir string, outputPath string) error {
 
 	var builder strings.Builder
 	for _, name := range zipNames {
-		content, err := os.ReadFile(filepath.Join(distDir, name))
+		sum, err := fileSHA256(filepath.Join(distDir, name))
 		if err != nil {
 			return err
 		}
-		sum := sha256.Sum256(content)
-		builder.WriteString(hex.EncodeToString(sum[:]))
+		builder.WriteString(sum)
 		builder.WriteString("  ")
 		builder.WriteString(name)
 		builder.WriteByte('\n')
@@ -48,4 +48,17 @@ func WriteChecksums(distDir string, outputPath string) error {
 		return errors.Errorf("no zip files found in %s", distDir)
 	}
 	return os.WriteFile(outputPath, []byte(builder.String()), 0o644)
+}
+
+func fileSHA256(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", errors.Wrapf(err, "hash %s", path)
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }

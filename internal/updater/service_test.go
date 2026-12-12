@@ -1,7 +1,6 @@
 package updater
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,7 +26,7 @@ func TestServiceCheckLatestFindsAssetAndAvailability(t *testing.T) {
 	service := Service{Client: Client{BaseURL: server.URL, HTTPClient: server.Client()}}
 	platform := Platform{OS: "darwin", Arch: "arm64"}
 
-	got, err := service.CheckLatest(context.Background(), CheckOptions{
+	got, err := service.CheckLatest(t.Context(), CheckOptions{
 		Channel:        ChannelCLI,
 		CurrentVersion: "v0.11.0",
 		Platform:       platform,
@@ -69,7 +68,7 @@ func TestServiceCheckTagRequestsTaggedRelease(t *testing.T) {
 
 	service := Service{Client: Client{BaseURL: server.URL, HTTPClient: server.Client()}}
 
-	got, err := service.CheckTag(context.Background(), CheckOptions{
+	got, err := service.CheckTag(t.Context(), CheckOptions{
 		Channel:        ChannelCLI,
 		CurrentVersion: "v0.11.0",
 		Platform:       Platform{OS: "darwin", Arch: "arm64"},
@@ -104,7 +103,7 @@ func TestServiceListTagsForwardsTags(t *testing.T) {
 
 	service := Service{Client: Client{BaseURL: server.URL, HTTPClient: server.Client()}}
 
-	got, err := service.ListTags(context.Background())
+	got, err := service.ListTags(t.Context())
 	if err != nil {
 		t.Fatalf("ListTags returned error: %v", err)
 	}
@@ -129,7 +128,7 @@ func TestServiceCheckLatestReturnsAssetSelectionErrors(t *testing.T) {
 
 	service := Service{Client: Client{BaseURL: server.URL, HTTPClient: server.Client()}}
 
-	_, err := service.CheckLatest(context.Background(), CheckOptions{
+	_, err := service.CheckLatest(t.Context(), CheckOptions{
 		Channel:        ChannelCLI,
 		CurrentVersion: "v0.11.0",
 		Platform:       Platform{OS: "darwin", Arch: "arm64"},
@@ -171,7 +170,7 @@ func TestServiceDownloadAndStageDownloadsVerifiedArchive(t *testing.T) {
 	defer server.Close()
 
 	service := Service{Client: Client{BaseURL: server.URL, HTTPClient: server.Client()}}
-	result, err := service.CheckLatest(context.Background(), CheckOptions{
+	result, err := service.CheckLatest(t.Context(), CheckOptions{
 		Channel:        ChannelCLI,
 		CurrentVersion: "v0.11.0",
 		Platform:       Platform{OS: "darwin", Arch: "arm64"},
@@ -180,7 +179,7 @@ func TestServiceDownloadAndStageDownloadsVerifiedArchive(t *testing.T) {
 		t.Fatalf("CheckLatest returned error: %v", err)
 	}
 
-	downloadResult, stageResult, err := service.DownloadAndStage(context.Background(), result, t.TempDir())
+	downloadResult, stageResult, err := service.DownloadAndStage(t.Context(), result, t.TempDir())
 	if err != nil {
 		t.Fatalf("DownloadAndStage returned error: %v", err)
 	}

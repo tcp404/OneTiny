@@ -93,7 +93,7 @@ func TestStoreTrimsOldestItemAtCapacity(t *testing.T) {
 		ContentID(KindText, TextMIME, []byte("3")),
 		ContentID(KindText, TextMIME, []byte("2")),
 	}
-	if !equalStrings(got, want) {
+	if !slices.Equal(got, want) {
 		t.Fatalf("ids = %v, want %v", got, want)
 	}
 	if _, ok := store.Get(ContentID(KindText, TextMIME, []byte("1"))); ok {
@@ -305,16 +305,4 @@ func ids(items []Item) []string {
 		out[i] = item.ID
 	}
 	return out
-}
-
-func equalStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

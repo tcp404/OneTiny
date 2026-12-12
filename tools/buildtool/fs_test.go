@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"syscall"
 	"testing"
 )
 
@@ -52,7 +51,10 @@ func TestCopyFileReplacesExistingDestination(t *testing.T) {
 	if err := os.WriteFile(dst, []byte("old"), 0o644); err != nil {
 		t.Fatalf("write destination: %v", err)
 	}
-	beforeInode := fileInode(t, dst)
+	before, err := os.Stat(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if err := CopyFile(src, dst); err != nil {
 		t.Fatalf("copy file: %v", err)
@@ -65,21 +67,11 @@ func TestCopyFileReplacesExistingDestination(t *testing.T) {
 	if string(body) != "new" {
 		t.Fatalf("destination body = %q, want new", body)
 	}
-	if afterInode := fileInode(t, dst); afterInode == beforeInode {
-		t.Fatalf("destination inode = %d before and after copy, want replacement", afterInode)
-	}
-}
-
-func fileInode(t *testing.T, path string) uint64 {
-	t.Helper()
-
-	info, err := os.Stat(path)
+	after, err := os.Stat(dst)
 	if err != nil {
-		t.Fatalf("stat %q: %v", path, err)
+		t.Fatal(err)
 	}
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok {
-		t.Fatalf("stat sys type = %T, want *syscall.Stat_t", info.Sys())
+	if os.SameFile(before, after) {
+		t.Fatal("destination was modified in place, want a replacement file")
 	}
-	return stat.Ino
 }

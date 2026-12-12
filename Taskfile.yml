@@ -128,20 +128,9 @@ tasks:
         cmd: '{{.BUILD_TOOL}} archive --input "{{.GUI_BINARY_PATH}}" --output "{{.GUI_ZIP_PATH}}" --entry-name "{{.GUI_BINARY_NAME}}"'
 
   dist:checksums:
-    desc: Generate release checksums for zip artifacts in dist
+    desc: Generate SHA-256 checksums for existing ZIPs in DIST_DIR without rebuilding
     cmds:
       - '{{.BUILD_TOOL}} checksums --dir "{{.DIST_DIR}}" --output "{{.DIST_DIR}}/onetiny-checksums.txt"'
-
-
-  release:
-    desc: Build release artifacts for TARGET
-    vars:
-      TARGET: '{{.TARGET | default .HOST_TARGET}}'
-    cmds:
-      - task: dist:gui
-        vars:
-          TARGET: '{{.TARGET}}'
-      - task: dist:checksums
 
 
   dev:clean:

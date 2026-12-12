@@ -28,7 +28,8 @@ type panel struct {
 	question, action         string
 	confirmed                func()
 	event, since, until      string
-	logs                     []app.LogEntryDTO
+	logResults               app.LogPage
+	logFilter                app.LogFilterDTO
 }
 
 func newPanel(service *Service) (*panel, error) {

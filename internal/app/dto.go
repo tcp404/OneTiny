@@ -29,6 +29,7 @@ type StatusDTO struct {
 	Address             string    `json:"address"`
 	Config              ConfigDTO `json:"config"`
 	HasCredentials      bool      `json:"hasCredentials"`
+	DroppedLogs         uint64    `json:"droppedLogs"`
 	ConfigPath          string    `json:"configPath"`
 	AccessLogPath       string    `json:"accessLogPath"`
 	PortRestartRequired bool      `json:"portRestartRequired"`
@@ -60,13 +61,15 @@ type LogFilterDTO struct {
 }
 
 type LogEntryDTO struct {
-	Time     time.Time `json:"time"`
-	ClientIP string    `json:"clientIP"`
-	Method   string    `json:"method"`
-	Event    string    `json:"event"`
-	Path     string    `json:"path"`
-	Status   int       `json:"status"`
-	Result   string    `json:"result"`
+	Kind      string    `json:"kind"`
+	RequestID string    `json:"requestID"`
+	Time      time.Time `json:"time"`
+	ClientIP  string    `json:"clientIP"`
+	Method    string    `json:"method"`
+	Event     string    `json:"event"`
+	Path      string    `json:"path"`
+	Status    int       `json:"status"`
+	Result    string    `json:"result"`
 }
 
 type UpdateStatusDTO struct {

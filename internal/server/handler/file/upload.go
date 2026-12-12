@@ -8,6 +8,7 @@ import (
 	"github.com/tcp404/OneTiny/internal/accesslog"
 	"github.com/tcp404/OneTiny/internal/kit/safepath"
 	"github.com/tcp404/OneTiny/internal/server/handler"
+	"github.com/tcp404/OneTiny/internal/server/middleware"
 	"github.com/tcp404/OneTiny/internal/server/routepath"
 	"github.com/tcp404/OneTiny/internal/share"
 )
@@ -15,14 +16,14 @@ import (
 func Uploader(c *gin.Context) {
 	cfg := currentSnapshot(c)
 	if !cfg.IsAllowUpload {
-		logRequestEvent(c, accesslog.EventUpload, accesslog.ResultReject, http.StatusInternalServerError)
+		middleware.Report(c, accesslog.EventUpload, accesslog.ResultReject)
 		handler.ErrorHandle(c, "当前未开启上传")
 		return
 	}
 
+	middleware.Report(c, accesslog.EventUpload, accesslog.ResultFailure)
 	f, err := c.FormFile("upload_file")
 	if err != nil {
-		logRequestEvent(c, accesslog.EventUpload, accesslog.ResultFailure, http.StatusInternalServerError)
 		handler.ErrorHandle(c, "文件上传失败！")
 		return
 	}
@@ -30,22 +31,19 @@ func Uploader(c *gin.Context) {
 	currPath := c.PostForm("path")
 	filename, ok := share.SafeUploadFilename(f.Filename)
 	if !ok {
-		logRequestEvent(c, accesslog.EventUpload, accesslog.ResultFailure, http.StatusInternalServerError)
 		handler.ErrorHandle(c, "文件保存失败！")
 		return
 	}
 	target, ok := safepath.ResolveCreateWithinRoot(cfg.RootPath, currPath, filename)
 	if !ok {
-		logRequestEvent(c, accesslog.EventUpload, accesslog.ResultFailure, http.StatusInternalServerError)
 		handler.ErrorHandle(c, "文件保存失败！")
 		return
 	}
 	err = c.SaveUploadedFile(f, target)
 	if err != nil {
-		logRequestEvent(c, accesslog.EventUpload, accesslog.ResultFailure, http.StatusInternalServerError)
 		handler.ErrorHandle(c, "文件保存失败！")
 		return
 	}
-	logRequestEvent(c, accesslog.EventUpload, accesslog.ResultSuccess, http.StatusMovedPermanently)
+	middleware.Report(c, accesslog.EventUpload, accesslog.ResultSuccess)
 	c.Redirect(http.StatusMovedPermanently, path.Join(routepath.FileGroupPrefix, currPath))
 }

@@ -9,11 +9,8 @@ import (
 )
 
 func Setup(r *gin.Engine, rt *runtime.Runtime, logger *accesslog.Logger) *gin.Engine {
-	r.Use(Logger(rt), gin.Recovery())
-	r.Use(RuntimeSnapshot(rt))
-	r.Use(AccessLogger(logger))
-	r.Use(enableCookieSession())
-	r.Use(AccessLog(logger))
+	r.ForwardedByClientIP = false // LAN clients connect directly; no trusted reverse proxies.
+	r.Use(Logger(rt), gin.RecoveryWithWriter(nil), AccessLog(logger), RuntimeSnapshot(rt), enableCookieSession())
 	return r
 }
 

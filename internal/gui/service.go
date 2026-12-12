@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tcp404/OneTiny/internal/accesslog"
 	"github.com/tcp404/OneTiny/internal/app"
 )
 
@@ -43,8 +44,8 @@ func (s *Service) SetCredentials(patch app.CredentialPatchDTO) (app.StatusDTO, e
 	return s.service.SetCredentials(patch)
 }
 
-func (s *Service) GetLogs(filter app.LogFilterDTO) ([]app.LogEntryDTO, error) {
-	return s.service.GetLogs(filter)
+func (s *Service) GetLogs(filter app.LogFilterDTO, cursor *accesslog.Cursor) (app.LogPage, error) {
+	return s.service.GetLogs(filter, cursor)
 }
 
 func (s *Service) ClearLogs() error {

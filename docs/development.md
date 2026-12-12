@@ -88,7 +88,7 @@
 - route 注册放 `internal/server/routes`。
 - handler 放 `internal/server/handler/<domain>`。
 - 需要访问当前配置时读取 `runtime.Snapshot`。
-- 需要访问日志时注入或从 middleware 上下文拿 logger。
+- handler 仅用 `middleware.Report` 标记业务事件与结果；不要自行取 IP、拼接请求 URL、猜响应状态或写日志。请求记录与业务事件用服务端分配的请求 ID 关联。HTTP 状态不代表业务动作成功。
 - 不在 handler 中写配置文件。
 
 middleware 只做横切逻辑，例如 session、登录检查、访问日志、运行态注入。

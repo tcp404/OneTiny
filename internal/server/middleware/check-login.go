@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
+	"github.com/tcp404/OneTiny/internal/accesslog"
 )
 
 func CheckLogin(c *gin.Context) {
@@ -20,6 +21,7 @@ func CheckLogin(c *gin.Context) {
 		c.Next()
 		return
 	} else {
+		Report(c, accesslog.EventReject, accesslog.ResultReject)
 		c.Redirect(http.StatusTemporaryRedirect, "/login")
 		c.Abort()
 		return

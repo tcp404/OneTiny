@@ -48,6 +48,41 @@ func TestNativePanelSharesAndNavigates(t *testing.T) {
 		t.Fatal(tt.Texts())
 	}
 }
+func TestSingleDirectoryPicker(t *testing.T) {
+	p, tt := testPanel(t)
+	d := p.service.dialogs.(*recordingDialogs)
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := p.status.Config.RootPath
+	click("更换目录")
+	if d.folderCalls != 0 || !tt.HasText("最近共享") {
+		t.Fatal(tt.Texts())
+	}
+	click("选择其他文件夹")
+	if !p.folders || d.folderCalls != 1 || p.status.Config.RootPath != old {
+		t.Fatal("cancel changed directory")
+	}
+	d.directory = t.TempDir()
+	click("选择其他文件夹")
+	if p.folders || p.status.Config.RootPath != d.directory || len(p.status.RecentRoots) != 0 {
+		t.Fatal("failed stopped selection")
+	}
+	click("启动共享")
+	click("更换目录")
+	first := d.directory
+	d.directory = t.TempDir()
+	click("选择其他文件夹")
+	click("更换目录")
+	click(first)
+	if d.folderCalls != 3 || p.folders || p.status.Config.RootPath != first || p.status.RecentRoots[0] != first {
+		t.Fatal("history should switch directly", p.status)
+	}
+}
+
 func TestRunningPortRequiresConfirmation(t *testing.T) {
 	p, tt := testPanel(t)
 	if err := tt.Click("启动共享"); err != nil {

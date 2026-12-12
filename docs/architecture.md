@@ -128,7 +128,8 @@ internal/server/handler/*
 
 这些字段属于用户配置，必须经 `config.Store` 落盘：
 
-- `RootPath`
+- `RootPath`（`server.road`）：当前共享目录。
+- `RecentRoots`（`gui.recent_roots`）：本机桌面端最近成功共享的 5 个绝对路径，按使用顺序去重。只通过 `config.Store` 保存，不参与 `RuntimeConfig` 映射，不作为访问权限或返回给访客。停服时仅选目录不会写历史；启动成功或运行中成功切换后才记入。清除历史不改当前根目录。
 - `Port`
 - `MaxLevel`
 - `ScratchMaxItems`

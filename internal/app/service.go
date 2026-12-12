@@ -3,7 +3,10 @@ package app
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -90,7 +93,13 @@ func (s *Service) StartSharing() (StatusDTO, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if err := s.configStore.ValidateSecureConfigFor(s.runtime.Snapshot().IsSecure); err != nil {
+	active := s.runtime.Snapshot()
+	root, err := readableRoot(active.RootPath)
+	if err != nil {
+		s.lastErr = err.Error()
+		return s.statusLocked(), err
+	}
+	if err := s.configStore.ValidateSecureConfigFor(active.IsSecure); err != nil {
 		s.lastErr = err.Error()
 		return s.statusLocked(), err
 	}
@@ -99,7 +108,60 @@ func (s *Service) StartSharing() (StatusDTO, error) {
 		return s.statusLocked(), err
 	}
 	s.lastErr = ""
+	s.rememberRootLocked(root)
 	return s.statusLocked(), nil
+}
+
+// Validate on use, not when loading history: disconnected volumes remain removable.
+func readableRoot(path string) (string, error) {
+	if path == "" {
+		return "", errors.New("共享目录不能为空")
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		return "", fmt.Errorf("目录不可用：%w", err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("不是文件夹：%s", abs)
+	}
+	dir, err := os.Open(abs)
+	if err != nil {
+		return "", fmt.Errorf("目录不可用：%w", err)
+	}
+	defer dir.Close()
+	if _, err = dir.Readdirnames(1); err != nil && !errors.Is(err, io.EOF) {
+		return "", fmt.Errorf("目录不可读：%w", err)
+	}
+	return abs, nil
+}
+
+func (s *Service) rememberRootLocked(path string) {
+	old := s.configStore.Current().RecentRoots
+	if len(old) > 0 && old[0] == path {
+		return
+	}
+	roots := append([]string{path}, old...)
+	if _, err := s.configStore.Patch(config.ConfigPatch{RecentRoots: &roots}); err != nil {
+		s.lastErr = "共享已生效，但最近共享记录未保存：" + err.Error()
+	}
+}
+
+// ForgetRecentRoot removes only history, never the active root or its files. An empty path clears the list.
+func (s *Service) ForgetRecentRoot(path string) (StatusDTO, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	roots := s.configStore.Current().RecentRoots
+	if path == "" {
+		roots = nil
+	} else {
+		roots = slices.DeleteFunc(roots, func(item string) bool { return path == item })
+	}
+	_, err := s.configStore.Patch(config.ConfigPatch{RecentRoots: &roots})
+	return s.statusLocked(), err
 }
 
 func (s *Service) StopSharing() (StatusDTO, error) {
@@ -133,6 +195,14 @@ func (s *Service) UpdateConfig(patch ConfigPatchDTO) (StatusDTO, error) {
 	confirmPort := running && patch.RestartPort && hasPortTarget
 	portChanged := hasPortTarget && targetPort != active.Port
 
+	if patch.RootPath != nil {
+		root, err := readableRoot(*patch.RootPath)
+		if err != nil {
+			s.lastErr = err.Error()
+			return s.statusLocked(), err
+		}
+		patch.RootPath = &root
+	}
 	persistPatch := patch
 	if confirmPort {
 		persistPatch.Port = &targetPort
@@ -165,6 +235,9 @@ func (s *Service) UpdateConfig(patch ConfigPatchDTO) (StatusDTO, error) {
 		s.pendingPort = nil
 		s.portRestartRequired = false
 		s.lastErr = ""
+		if patch.RootPath != nil {
+			s.rememberRootLocked(savedSnapshot.RootPath)
+		}
 		return s.statusLocked(), nil
 	}
 
@@ -183,11 +256,11 @@ func (s *Service) UpdateConfig(patch ConfigPatchDTO) (StatusDTO, error) {
 		return s.statusLocked(), err
 	}
 
+	s.lastErr = ""
 	if running && hasPortTarget && portChanged {
 		s.pendingPort = new(targetPort)
 		s.portRestartRequired = true
 		s.lastErr = ErrPortRestartRequiresConfirm.Error()
-		return s.statusLocked(), nil
 	}
 	if hasPortTarget && (!running || !portChanged) {
 		s.pendingPort = nil
@@ -198,7 +271,9 @@ func (s *Service) UpdateConfig(patch ConfigPatchDTO) (StatusDTO, error) {
 		s.portRestartRequired = false
 	}
 
-	s.lastErr = ""
+	if running && patch.RootPath != nil {
+		s.rememberRootLocked(savedSnapshot.RootPath)
+	}
 	return s.statusLocked(), nil
 }
 
@@ -270,6 +345,7 @@ func (s *Service) statusLocked() StatusDTO {
 	}
 
 	return StatusDTO{
+		RecentRoots:         s.configStore.Current().RecentRoots,
 		Running:             running,
 		StateLabel:          state,
 		Address:             addressFromSnapshot(snapshot, running),

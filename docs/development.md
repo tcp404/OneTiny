@@ -49,7 +49,9 @@
 - `onetiny sec` 只写安全配置。
 - GUI 变更先落盘，再用保存后的配置派生新的运行态。
 
-新增配置字段时，同时更新：
+仅供桌面使用的最近共享目录 `gui.recent_roots` 是持久化偏好，不要映射进 runtime 或增加 CLI flag。测试覆盖启动与切换成功后记入、失败不记入、配置重载、去重及清除不停止服务。
+
+新增影响运行态的配置字段时，同时更新：
 
 - `internal/config.Config`
 - `internal/config.ConfigPatch` 或 `internal/config.SecurityPatch`

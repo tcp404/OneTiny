@@ -21,6 +21,8 @@ type panel struct {
 	busy, updating           bool
 	notice                   string
 	port, depth, items, size string
+	folders, clearFolders    bool
+	folderError              string
 	editing                  bool
 	credentials              app.CredentialPatchDTO
 	credentialError          string
@@ -142,6 +144,7 @@ func (p *panel) view(c *ui.Context) {
 			})
 		})
 	})
+	ui.Modal(c, &p.folders, func() { p.folderPicker(c) })
 	ui.Modal(c, &p.editing, func() { p.credentialForm(c) })
 	if !p.editing {
 		p.credentials = app.CredentialPatchDTO{}
@@ -170,7 +173,7 @@ func (p *panel) settings(c *ui.Context) {
 	ui.Row(c).AlignItems(ui.Center).Gap(12).Children(func() {
 		ui.Text(c, "共享目录").Width(148)
 		ui.Text(c, p.status.Config.RootPath).Grow(1)
-		ui.Button(c, "选择目录").Disabled(p.busy).OnClick(p.chooseDirectory)
+		ui.Button(c, "更换目录").Disabled(p.busy).OnClick(func() { p.folders = true; p.clearFolders = false; p.folderError = "" })
 	})
 	upload := p.status.Config.IsAllowUpload
 	ui.Checkbox(c, &upload, "允许上传").Disabled(p.busy).OnChange(func() { p.patch(app.ConfigPatchDTO{IsAllowUpload: &upload}, false) })
@@ -215,15 +218,82 @@ func (p *panel) saveSettings() {
 	}
 	p.patch(patch, true)
 }
-func (p *panel) chooseDirectory() {
+func (p *panel) folderPicker(c *ui.Context) {
+	ui.Text(c, "更换目录").Bold().FontSize(19)
+	ui.Text(c, "最近共享").Bold()
+	if len(p.status.RecentRoots) == 0 {
+		ui.Text(c, "暂无记录。成功共享后，目录会出现在这里。")
+	}
+	for _, path := range p.status.RecentRoots {
+		ui.Row(c.Key(path)).Gap(6).AlignItems(ui.Center).Children(func() {
+			current := path == p.status.Config.RootPath
+			label := path
+			if current {
+				label = "当前 · " + path
+			}
+			ui.Button(c, label).Grow(1).Disabled(current || p.busy).OnClick(func() { p.selectRoot(path) })
+			ui.Button(c, "移除").Disabled(p.busy).OnClick(func() { p.forgetRoot(path) })
+		})
+	}
+	if p.folderError != "" {
+		ui.Text(c, p.folderError).TextColor(c.Theme().Accent)
+	}
+	if p.clearFolders {
+		ui.Text(c, "只清除历史记录，不会删除文件或停止共享。")
+		ui.Row(c).Gap(8).Children(func() {
+			ui.Button(c, "保留记录").OnClick(func() { p.clearFolders = false })
+			ui.Button(c, "确认清空").Disabled(p.busy).OnClick(func() { p.forgetRoot("") })
+		})
+		return
+	}
+	ui.Row(c).Gap(8).Children(func() {
+		ui.PrimaryButton(c, "选择其他文件夹").Disabled(p.busy).OnClick(func() { p.selectRoot("") })
+		ui.Button(c, "取消").Disabled(p.busy).OnClick(func() { p.folders = false })
+		if len(p.status.RecentRoots) > 0 {
+			ui.Button(c, "清空记录").Disabled(p.busy).OnClick(func() { p.clearFolders = true })
+		}
+	})
+}
+func (p *panel) forgetRoot(path string) {
+	p.run(func() func() {
+		st, err := p.service.forgetRecentRoot(path)
+		return func() {
+			p.clearFolders = false
+			p.folderError = ""
+			if err != nil {
+				p.folderError = err.Error()
+				return
+			}
+			p.status = st
+		}
+	})
+}
+func (p *panel) selectRoot(path string) {
 	current := p.status.Config.RootPath
 	p.run(func() func() {
-		path, err := p.service.ChooseDirectory(current)
-		if err != nil || path == "" {
-			return func() { p.result(err, "") }
+		if path == "" {
+			var err error
+			path, err = p.service.ChooseDirectory(current)
+			if err != nil {
+				return func() { p.folderError = err.Error() }
+			}
+			if path == "" {
+				return func() {}
+			}
 		}
 		st, err := p.service.UpdateConfig(app.ConfigPatchDTO{RootPath: &path})
-		return func() { p.status = st; p.result(err, "共享目录已更新") }
+		return func() {
+			p.status = st
+			if err != nil {
+				p.folderError = err.Error()
+				return
+			}
+			p.folders = false
+			p.notice = st.LastError
+			if p.notice == "" {
+				p.notice = "共享目录已更新"
+			}
+		}
 	})
 }
 func (p *panel) secureSwitch(c *ui.Context) {

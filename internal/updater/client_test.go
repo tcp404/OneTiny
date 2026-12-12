@@ -1,11 +1,10 @@
 package updater
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
+	"slices"
 	"testing"
 	"time"
 )
@@ -45,7 +44,7 @@ func TestClientLatestRequestsGitHubLatestRelease(t *testing.T) {
 
 	client := Client{BaseURL: server.URL, HTTPClient: server.Client()}
 
-	got, err := client.Latest(context.Background())
+	got, err := client.Latest(t.Context())
 	if err != nil {
 		t.Fatalf("Latest returned error: %v", err)
 	}
@@ -92,7 +91,7 @@ func TestClientByTagRequestsGitHubTaggedRelease(t *testing.T) {
 
 	client := Client{BaseURL: server.URL, HTTPClient: server.Client()}
 
-	got, err := client.ByTag(context.Background(), "v1.2.3")
+	got, err := client.ByTag(t.Context(), "v1.2.3")
 	if err != nil {
 		t.Fatalf("ByTag returned error: %v", err)
 	}
@@ -125,12 +124,12 @@ func TestClientTagsReturnsTagNames(t *testing.T) {
 
 	client := Client{BaseURL: server.URL, HTTPClient: server.Client()}
 
-	got, err := client.Tags(context.Background())
+	got, err := client.Tags(t.Context())
 	if err != nil {
 		t.Fatalf("Tags returned error: %v", err)
 	}
 	want := []string{"v1.2.3", "v1.2.2"}
-	if !reflect.DeepEqual(got, want) {
+	if !slices.Equal(got, want) {
 		t.Fatalf("Tags = %#v, want %#v", got, want)
 	}
 }
@@ -143,7 +142,7 @@ func TestClientLatestReturnsErrorForNonSuccessStatus(t *testing.T) {
 
 	client := Client{BaseURL: server.URL, HTTPClient: server.Client()}
 
-	_, err := client.Latest(context.Background())
+	_, err := client.Latest(t.Context())
 	if err == nil {
 		t.Fatal("Latest returned nil error, want non-2xx error")
 	}

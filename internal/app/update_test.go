@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -314,7 +315,7 @@ func TestStartUpdateInstallBuildsGUIPlanAndStartsHelper(t *testing.T) {
 		t.Fatalf("ReplacementPath = %q, want %q", plan.ReplacementPath, candidatePath)
 	}
 	wantRestart := restartCommandForGUI(executablePath)
-	if !reflect.DeepEqual(plan.RestartCommand, wantRestart) {
+	if !slices.Equal(plan.RestartCommand, wantRestart) {
 		t.Fatalf("RestartCommand = %#v, want %#v", plan.RestartCommand, wantRestart)
 	}
 	if result.LogPath != plan.LogPath {
@@ -564,7 +565,7 @@ func TestRestartCommandForGUIMacAppPath(t *testing.T) {
 	want := []string{"open", filepath.FromSlash("/Applications/OneTiny.app")}
 
 	got := restartCommandForGUIForOS("darwin", current)
-	if !reflect.DeepEqual(got, want) {
+	if !slices.Equal(got, want) {
 		t.Fatalf("restart command = %#v, want %#v", got, want)
 	}
 }

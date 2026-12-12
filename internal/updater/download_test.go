@@ -2,7 +2,6 @@ package updater
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -49,7 +48,7 @@ func TestDownloadVerifiedDownloadsZipAndVerifiesChecksum(t *testing.T) {
 	}
 	dir := t.TempDir()
 
-	got, err := DownloadVerified(context.Background(), DownloadOptions{
+	got, err := DownloadVerified(t.Context(), DownloadOptions{
 		Client:  server.Client(),
 		Release: release,
 		Asset:   zipAsset,
@@ -113,7 +112,7 @@ func TestDownloadVerifiedKeepsOwnedTempDirOnSuccess(t *testing.T) {
 	zipAsset.DownloadURL = server.URL + zipAsset.DownloadURL
 	checksumAsset.DownloadURL = server.URL + checksumAsset.DownloadURL
 
-	got, err := DownloadVerified(context.Background(), DownloadOptions{
+	got, err := DownloadVerified(t.Context(), DownloadOptions{
 		Client:  server.Client(),
 		Release: Release{TagName: "v1.2.3", Assets: []Asset{zipAsset, checksumAsset}},
 		Asset:   zipAsset,
@@ -173,7 +172,7 @@ func TestDownloadVerifiedReturnsChecksumMismatch(t *testing.T) {
 
 	dir := t.TempDir()
 
-	_, err := DownloadVerified(context.Background(), DownloadOptions{
+	_, err := DownloadVerified(t.Context(), DownloadOptions{
 		Client:  server.Client(),
 		Release: Release{TagName: "v1.2.3", Assets: []Asset{zipAsset, checksumAsset}},
 		Asset:   zipAsset,
@@ -219,7 +218,7 @@ func TestDownloadVerifiedReturnsChecksumNotFound(t *testing.T) {
 	zipAsset.DownloadURL = server.URL + zipAsset.DownloadURL
 	checksumAsset.DownloadURL = server.URL + checksumAsset.DownloadURL
 
-	_, err := DownloadVerified(context.Background(), DownloadOptions{
+	_, err := DownloadVerified(t.Context(), DownloadOptions{
 		Client:  server.Client(),
 		Release: Release{TagName: "v1.2.3", Assets: []Asset{zipAsset, checksumAsset}},
 		Asset:   zipAsset,
@@ -238,7 +237,7 @@ func TestDownloadVerifiedCleansOwnedTempDirWhenChecksumsAssetMissing(t *testing.
 		DownloadURL: "https://example.test/cli.zip",
 	}
 
-	_, err := DownloadVerified(context.Background(), DownloadOptions{
+	_, err := DownloadVerified(t.Context(), DownloadOptions{
 		Release: Release{TagName: "v1.2.3", Assets: []Asset{zipAsset}},
 		Asset:   zipAsset,
 	})
@@ -288,7 +287,7 @@ func TestDownloadVerifiedRemovesFinalZipWhenDownloadFails(t *testing.T) {
 	checksumAsset.DownloadURL = server.URL + checksumAsset.DownloadURL
 	dir := t.TempDir()
 
-	_, err := DownloadVerified(context.Background(), DownloadOptions{
+	_, err := DownloadVerified(t.Context(), DownloadOptions{
 		Client:  server.Client(),
 		Release: Release{TagName: "v1.2.3", Assets: []Asset{zipAsset, checksumAsset}},
 		Asset:   zipAsset,

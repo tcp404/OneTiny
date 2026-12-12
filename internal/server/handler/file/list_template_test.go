@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -146,7 +147,7 @@ func TestGetFileInfosSortsDirectoriesBeforeFiles(t *testing.T) {
 	}
 
 	want := []string{"zzz-dir", "aaa-file.txt", "mmm-file.txt"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
+	if !slices.Equal(got, want) {
 		t.Fatalf("file order = %v, want %v", got, want)
 	}
 }

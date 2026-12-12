@@ -4,7 +4,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/tcp404/OneTiny/internal/kit/safepath"
@@ -110,11 +110,15 @@ func listEntries(dirEntries []os.DirEntry) ([]Entry, error) {
 		}
 		entries = append(entries, Entry{Name: f.Name(), Size: size, IsDir: info.IsDir()})
 	}
-	sort.SliceStable(entries, func(i, j int) bool {
-		if entries[i].IsDir != entries[j].IsDir {
-			return entries[i].IsDir
+	slices.SortStableFunc(entries, func(a, b Entry) int {
+		switch {
+		case a.IsDir && !b.IsDir:
+			return -1
+		case !a.IsDir && b.IsDir:
+			return 1
+		default:
+			return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 		}
-		return strings.ToLower(entries[i].Name) < strings.ToLower(entries[j].Name)
 	})
 	return entries, nil
 }

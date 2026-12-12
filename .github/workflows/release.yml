@@ -19,7 +19,6 @@ permissions:
 
 env:
   TASK_VERSION: v3.52.0
-  WAILS_VERSION: v3.0.0-alpha.98-tui
 
 jobs:
   prepare-release:
@@ -106,16 +105,8 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
 
-      - name: Set up Node
-        uses: actions/setup-node@v6
-        with:
-          node-version: "24"
-
-      - name: Install build tools
-        run: |
-          brew install librsvg
-          go install "github.com/go-task/task/v3/cmd/task@${TASK_VERSION}"
-          go install "github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}"
+      - name: Install Task
+        run: go install "github.com/go-task/task/v3/cmd/task@${TASK_VERSION}"
 
       - name: Build macOS app
         run: task dist:gui TARGET=darwin-arm64 VERSION=${{ inputs.tag_name }}
@@ -145,15 +136,8 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
 
-      - name: Set up Node
-        uses: actions/setup-node@v6
-        with:
-          node-version: "24"
-
-      - name: Install Wails CLI
-        run: |
-          go install "github.com/go-task/task/v3/cmd/task@$env:TASK_VERSION"
-          go install "github.com/wailsapp/wails/v3/cmd/wails3@$env:WAILS_VERSION"
+      - name: Install Task
+        run: go install "github.com/go-task/task/v3/cmd/task@$env:TASK_VERSION"
 
       - name: Build Windows GUI
         run: task dist:gui TARGET=windows-amd64 VERSION=${{ inputs.tag_name }}

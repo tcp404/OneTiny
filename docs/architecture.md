@@ -15,13 +15,12 @@ OneTiny 是一个局域网文件共享工具，同时提供 CLI 和 GUI 两个�
 顶层目录的职责如下：
 
 - `cmd/cli/`：CLI 入口和 CLI 专属命令/flag 解析。只放命令行进程生命周期、参数覆盖和命令实现。
-- `cmd/gui/`：GUI 入口。只负责装配配置、运行态、服务和 Wails adapter。
-- `frontend/`：前端源码和 Wails 生成的 TypeScript bindings。`frontend/bindings/` 是生成物，不手改。
+- `cmd/gui/`：GUI 入口。只负责装配配置、运行态、服务和 MyGo adapter。
 - `internal/config/`：持久化配置的唯一可信源，负责 load、save、validate、patch。
 - `internal/runtime/`：从持久化配置和当前进程信息派生出的运行态。
 - `internal/updater/`：自动更新领域逻辑，负责 release 查询、版本比较、资产匹配、下载校验、解压、安装计划和 helper 替换流程。
 - `internal/app/`：GUI 可调用的应用服务层，负责跨配置、运行态、server、日志的用例编排。
-- `internal/gui/`：Wails adapter。负责窗口、托盘、dialog、前端服务暴露，不放核心业务规则。
+- `internal/gui/`：MyGo 桌面适配层。负责原生视图、窗口、托盘和对话框，不放核心业务规则。
 - `internal/server/`：HTTP server 生命周期、Gin engine 装配、路由和 middleware。
 - `internal/server/handler/`：HTTP handler。只处理 HTTP 请求/响应和调用底层能力。
 - `internal/server/routepath/`：路由路径常量，避免 handler、middleware、routes 重复硬编码。
@@ -62,7 +61,7 @@ cmd/gui
 
 internal/gui
   -> internal/app
-  -> Wails
+  -> MyGo
 
 internal/app
   -> internal/config
@@ -99,7 +98,7 @@ internal/server/handler/*
 - `internal/server` 不读取配置文件，不创建 `config.Store`。
 - `internal/updater` 不读取或写入配置文件，不依赖 GUI、server 或 runtime。
 - `internal/gui` 不直接写配置文件；配置变更走 `internal/app.Service`。
-- `frontend` 不直接依赖 Go 实现细节，只通过生成的 Wails bindings 调用 GUI service。
+- 桌面原生控件只调用应用服务或桌面适配器，不直接操作文件共享服务或配置存储。
 
 ## 配置可信源
 
@@ -192,7 +191,7 @@ config.DefaultPath()
   -> gui.Run(...)
 ```
 
-GUI 的所有前端请求都应先进入 `internal/gui.Service`，再转给 `internal/app.Service`。不要让前端或 Wails adapter 绕过应用服务直接操作 `server.Manager` 或 `config.Store`。
+原生面板发起共享、配置、日志或更新操作时，通过桌面适配器调用 `internal/app.Service`。不要让窗口或控件绕过应用服务直接操作 `server.Manager` 或 `config.Store`。
 
 ## Server 边界
 
@@ -216,14 +215,14 @@ HTTP 层通过 middleware 从 `runtime.Runtime` 读取运行态。handler 可以
 
 ## GUI 边界
 
-`internal/gui` 是 Wails adapter，不是业务层。
+`internal/gui` 是 MyGo adapter，不是业务层。
 
 允许放在 `internal/gui`：
 
-- Wails application/window/tray/dialog 逻辑
+- MyGo application/window/tray/dialog 逻辑
 - single instance 行为
-- 前端可绑定的 GUI service 方法
-- Wails 事件适配
+- 原生控件和表单草稿状态
+- MyGo 事件适配
 
 不允许放在 `internal/gui`：
 
@@ -234,23 +233,9 @@ HTTP 层通过 middleware 从 `runtime.Runtime` 读取运行态。handler 可以
 
 这些逻辑应进入 `internal/app`、`internal/server`、`internal/share` 或 `internal/security`。
 
-## 前端和生成物
+## 桌面界面与共享网页
 
-前端源码在 `frontend/src/`。
-
-这些文件是生成物或构建产物：
-
-- `frontend/bindings/`
-- `internal/gui/webassets/dist/`
-- `internal/gui/webassets/assets.go`
-- `cmd/gui/rsrc_windows_*.syso`
-
-规则：
-
-- `frontend/bindings/` 使用正式生成 bindings，不手写临时类型。
-- 改 Go service 暴露面后，重新生成 bindings，再提交生成结果。
-- 改前端源码后，运行前端构建并提交嵌入资源。
-- 不在生成物里做业务修复，修复应回到源代码。
+桌面控制面板由 `internal/gui` 中的 Go 视图构建，直接调用适配层，不使用 WebView、JS 桥接或前端构建。`resource/template/` 是供局域网客户端访问的共享网页，不属于桌面界面。平台图标和 Windows `.syso` 是本地构建产物。
 
 ## 新增包判断
 
@@ -278,7 +263,6 @@ rtk proxy git diff --check
 
 ```bash
 rtk grep -n "viper\\.Set\\|viper\\.WriteConfig" cmd internal --glob '*.go' --glob '!*_test.go'
-rtk grep -n "internal/conf\\|internal/runtimeconf\\|internal/control\\|internal/handle\\|internal/constant" cmd internal docs --glob '!frontend/node_modules/**'
-```
+rtk grep -n "internal/conf\\|internal/runtimeconf\\|internal/control\\|internal/handle\\|internal/constant" cmd internal docs```
 
 这些检查命中时，不要机械删除。先判断命中是否说明边界被打破，再修正设计。

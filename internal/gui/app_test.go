@@ -1,57 +1,88 @@
 package gui
 
 import (
-	"bytes"
-	"image/png"
+	"github.com/egoist/mygo/ui"
+	"strconv"
 	"testing"
-	"testing/fstest"
-
-	"github.com/tcp404/OneTiny/internal/app"
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func TestAppIconIsEmbeddedPNG(t *testing.T) {
-	if len(appIcon) == 0 {
-		t.Fatal("appIcon is empty")
+func testPanel(t *testing.T) (*panel, *ui.Tester) {
+	t.Helper()
+	p, err := newPanel(NewService(newTestAppService(t), &recordingDialogs{}))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := png.DecodeConfig(bytes.NewReader(appIcon)); err != nil {
-		t.Fatalf("appIcon is not a valid PNG: %v", err)
+	p.launch = func(work func() func()) { work()() }
+	t.Cleanup(p.service.shutdown)
+	return p, ui.NewTester(p.view, 960, 680)
+}
+func TestNativePanelSharesAndNavigates(t *testing.T) {
+	p, tt := testPanel(t)
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+	}
+	click("启动共享")
+	if !p.status.Running || !tt.HasText(p.status.Address) {
+		t.Fatal("missing running address")
+	}
+	click("复制地址")
+	if tt.Clipboard() != p.status.Address {
+		t.Fatal("clipboard does not contain address")
+	}
+	click("停止共享")
+	click("安全")
+	click("登录保护")
+	if !p.editing || p.status.Config.IsSecure {
+		t.Fatal("protection must wait for credentials")
+	}
+	click("取消")
+	click("访问日志")
+	if !tt.HasText("暂无匹配的访问日志") {
+		t.Fatal(tt.Texts())
+	}
+	click("关于")
+	if !tt.HasText("检查更新") {
+		t.Fatal(tt.Texts())
 	}
 }
-
-func TestApplicationOptionsUseAppIcon(t *testing.T) {
-	service := NewService(app.NewService(app.Dependencies{}), nil)
-	options := newApplicationOptions(service, fstest.MapFS{}, nil, nil, nil)
-
-	if !bytes.Equal(options.Icon, appIcon) {
-		t.Fatal("application icon does not use appIcon")
+func TestRunningPortRequiresConfirmation(t *testing.T) {
+	p, tt := testPanel(t)
+	if err := tt.Click("启动共享"); err != nil {
+		t.Fatal(err)
+	}
+	old := p.status.Config.Port
+	next := freeTCPPort(t)
+	p.port = strconv.Itoa(next)
+	p.saveSettings()
+	tt.Frame()
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	st, _ := p.service.GetStatus()
+	if st.Config.Port != old || !st.Running {
+		t.Fatal("cancel changed running server")
+	}
+	p.saveSettings()
+	tt.Frame()
+	if err := tt.Click("保存并重启"); err != nil {
+		t.Fatal(err)
+	}
+	st, _ = p.service.GetStatus()
+	if st.Config.Port != next || !st.Running {
+		t.Fatalf("confirmed restart: %+v", st)
 	}
 }
-
-func TestApplicationOptionsEnableSingleInstance(t *testing.T) {
-	service := NewService(app.NewService(app.Dependencies{}), nil)
-	var opened bool
-	options := newApplicationOptions(service, fstest.MapFS{}, nil, nil, func() {
-		opened = true
-	})
-
-	if options.SingleInstance == nil {
-		t.Fatal("single instance options are not configured")
+func TestLogFilterDates(t *testing.T) {
+	f, err := parseFilter("全部", "", "2026-01-01 12:30")
+	if err != nil || f.Event != "" || f.Since != nil || f.Until == nil {
+		t.Fatal(f, err)
 	}
-	if options.SingleInstance.UniqueID != singleInstanceID {
-		t.Fatalf("single instance unique ID = %q, want %q", options.SingleInstance.UniqueID, singleInstanceID)
-	}
-
-	options.SingleInstance.OnSecondInstanceLaunch(application.SecondInstanceData{})
-	if !opened {
-		t.Fatal("second instance launch did not open existing panel")
-	}
-}
-
-func TestMainWindowOptionsUseAppIconOnLinux(t *testing.T) {
-	options := newMainWindowOptions()
-
-	if !bytes.Equal(options.Linux.Icon, appIcon) {
-		t.Fatal("linux window icon does not use appIcon")
+	for _, since := range []string{"无效", "2026-01-02 12:30"} {
+		if _, err := parseFilter("access", since, "2026-01-01 12:30"); err == nil {
+			t.Fatal("accepted invalid range", since)
+		}
 	}
 }

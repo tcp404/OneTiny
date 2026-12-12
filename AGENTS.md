@@ -38,17 +38,15 @@ rtk git worktree add .worktrees/update-agents-doc -b boii/update-agents-doc
 - 不要恢复 `internal/conf`、`internal/runtimeconf`、`internal/control`、`internal/handle`、`internal/constant`。
 - 配置读写只能通过 `internal/config.Store`；不要在其他包直接操作 Viper、YAML 文件或配置路径。
 - 运行态只能由持久化配置和当前进程信息派生，不要把 `Output`、`OS`、`IP`、`Pwd`、`SessionVal` 等运行时字段写入配置。
-- CLI-only 逻辑放 `cmd/cli/`，GUI bootstrap 放 `cmd/gui/`，Wails adapter 放 `internal/gui/`，跨 CLI/GUI 的业务编排放 `internal/app/`。
+- CLI-only 逻辑放 `cmd/cli/`，GUI bootstrap 放 `cmd/gui/`，MyGo 原生视图与适配器 放 `internal/gui/`，跨 CLI/GUI 的业务编排放 `internal/app/`。
 - 错误处理沿用仓库现有风格；需要构造或格式化错误时优先使用 `github.com/pkg/errors`。
 - 测试优先验证行为，不验证实现细节；不要为了测试暴露生产 API。
 - 避免无边界的 `util`、`common`、`helper`。新增包前先确认职责、真实调用方和依赖方向。
 
-### 前端与 Wails
+### 原生桌面界面
 
-- 前端源码在 `frontend/src/`；`frontend/bindings/` 是生成物，不手改临时 binding。
-- 改 Go service 暴露面后，重新生成 Wails bindings，并提交生成结果。
-- 改前端源码后，运行前端构建并提交 `internal/gui/webassets/` 中应提交的生成结果。
-- `internal/gui` 只做 Wails adapter，不放配置写入规则、server 核心状态机、文件共享领域逻辑或密码哈希规则。
+- MyGo 原生视图和桌面适配放在 `internal/gui/`，不生成 JS 绑定，不构建桌面网页。
+- 改动交互时用 `ui.NewTester` 测试；配置写入、server 核心状态机、文件共享领域逻辑和密码哈希规则不放入 GUI。
 
 ### 构建与生成物
 

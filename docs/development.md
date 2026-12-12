@@ -17,7 +17,7 @@
 
 - CLI-only：`cmd/cli/`
 - GUI bootstrap-only：`cmd/gui/`
-- Wails adapter-only：`internal/gui/`
+- MyGo 原生界面与桌面适配：`internal/gui/`
 - GUI 和 CLI 共享的应用服务：`internal/app/`
 - HTTP server 生命周期和路由：`internal/server/`
 - HTTP handler：`internal/server/handler/`
@@ -57,7 +57,7 @@
 - `configFromViper`
 - `internal/runtime.PersistentConfig` 和 `runtime.Snapshot`
 - CLI flag 或 GUI DTO，如果该字段对用户可见
-- scratch 限制字段还需要更新 CLI root flag、`onetiny config`、GUI DTO 和 Wails bindings。
+- scratch 限制字段还需要更新 CLI root flag、`onetiny config`、GUI DTO 和原生设置表单。
 - 对应测试
 - [architecture.md](architecture.md) 的配置分类
 
@@ -93,45 +93,13 @@
 
 middleware 只做横切逻辑，例如 session、登录检查、访问日志、运行态注入。
 
-## GUI 和前端规范
+## 桌面 GUI 规范
 
-GUI 分三层：
-
-- `frontend/src/`：界面和交互。
-- `internal/gui/`：Wails adapter，负责窗口、托盘、dialog 和 service binding。
-- `internal/app/`：应用服务，负责配置、运行态、server 和日志编排。
-
-规则：
-
-- 前端通过生成的 Wails bindings 调用 Go service。
-- `frontend/bindings/` 不手改。
-- `internal/gui/webassets/dist/` 不手改。
-- Wails service 方法只做 adapter 和 DTO 转换，核心规则放 `internal/app`。
-- GUI 对配置的修改必须走 `internal/app.Service`。
-- 自动更新共享逻辑放 `internal/updater/`。CLI 只处理命令行交互，GUI 只处理 Wails 调用和退出重启。
+`internal/gui` 使用 MyGo 原生控件；`cmd/gui` 仅负责装配。配置、共享、日志和更新操作继续通过 `internal/app.Service`，窗口代码不读写配置文件。界面状态只在主线程修改；阻塞操作放入后台，结果通过 `Window.Update` 回到主线程。使用 `ui.NewTester` 验证按钮、表单、确认与取消，不需要显示器或浏览器。
 
 ## 生成物和构建产物
 
-需要提交的生成物：
-
-- `frontend/bindings/`
-- `internal/gui/webassets/`
-- release 所需的静态资源和 manifest
-
-不应提交的本地构建产物：
-
-- `build/bin/`
-- 临时压缩包
-- 本地测试输出
-- `cmd/gui/rsrc_windows_*.syso`，除非某次发布流程明确要求提交
-
-改前端或 Wails 暴露面后，至少跑：
-
-```bash
-rtk wails3 generate bindings -ts -b -names ./cmd/gui
-rtk npm run build --prefix frontend
-rtk go build ./cmd/gui
-```
+GUI 没有 TypeScript 绑定或嵌入的桌面网页。提交源图标、打包资源描述和 manifest，不提交 `build/`、`dist/` 或 `cmd/gui/rsrc_windows_*.syso`。
 
 ## 品牌资源规范
 
@@ -139,16 +107,8 @@ rtk go build ./cmd/gui
 
 - 源文件：`resource/logo/logo.png` 和 `resource/logo/favicon.ico`。
 - HTTP 页面：`/logo.png` 和 `/favicon.ico` 从 `resource/logo/` 嵌入资源读取。
-- GUI 前端：`frontend/vite.config.ts` 的 `publicDir` 指向 `../resource/logo`，构建后进入 `internal/gui/webassets/dist/`。
-- GUI/Wails 运行时图标：`internal/gui/assets/appicon.png` 是从 `resource/logo/logo.png` 生成的受控副本，用于 Go embed，不手改。
-- 打包图标：`build/appicon.png`、`build/darwin/icons.icns`、`build/windows/icon.ico` 是本地或 CI 构建产物，不作为源文件维护。
-
-更新 logo 时，修改 `resource/logo/logo.png` 后运行：
-
-```bash
-rtk just _icons
-rtk npm run build --prefix frontend
-```
+- 桌面窗口、Dock 和托盘直接读取 `resource.FS` 内的同一张 PNG，无需维护副本。
+- 平台图标在打包时从品牌 PNG 生成；更新后运行相应的 `task package:gui` 验证。
 
 `README/logo.svg` 仅作为 README 展示素材，不参与运行时或发布构建。
 
@@ -167,11 +127,7 @@ rtk go build ./cmd/cli ./cmd/gui
 rtk proxy git diff --check
 ```
 
-影响前端时，额外跑：
-
-```bash
-rtk npm run build --prefix frontend
-```
+影响桌面交互时，运行 `rtk go test ./internal/gui`，并在目标系统手测托盘、文件选择器、关闭隐藏和退出确认。
 
 测试应该优先验证行为，不验证实现细节。配置和运行态相关测试应覆盖：
 

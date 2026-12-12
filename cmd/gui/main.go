@@ -8,7 +8,6 @@ import (
 	"github.com/tcp404/OneTiny/internal/app"
 	"github.com/tcp404/OneTiny/internal/config"
 	"github.com/tcp404/OneTiny/internal/gui"
-	"github.com/tcp404/OneTiny/internal/gui/webassets"
 	"github.com/tcp404/OneTiny/internal/runtime"
 	"github.com/tcp404/OneTiny/internal/server"
 	"github.com/tcp404/OneTiny/internal/updater"
@@ -43,7 +42,7 @@ func main() {
 		Manager:     server.NewManagerWithDependencies(server.Dependencies{Runtime: runtimeState, AccessLog: logger}),
 		Logger:      logger,
 	})
-	if err := gui.Run(webassets.Assets, gui.Dependencies{AppService: appService, ConfigDir: configDir}); err != nil {
+	if err := gui.Run(gui.Dependencies{AppService: appService, ConfigDir: configDir}); err != nil {
 		log.Fatal(err)
 	}
 }

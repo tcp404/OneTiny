@@ -10,7 +10,7 @@
 - `Taskfile.yml`：构建编排层。本地和 CI 的 canonical 入口，负责串联 check、build、package、dist 任务图。
 - `tools/buildtool`：构建规则层。固化 target 解析、artifact 命名、输出路径、zip、checksum、版本校验和产物校验。
 
-GitHub Actions 只负责准备平台环境、调用 `task`、上传产物或 release assets。不要在 workflow 里重复手写 `go build`、`npm run build`、`wails3 generate syso`、压缩包命名或 checksum 规则。
+GitHub Actions 只负责准备平台环境、调用 `task`、上传产物或 release assets。不要在 workflow 里重复手写 `go build`、平台资源生成、压缩包命名或 checksum 规则。
 
 ## Target 和 Artifact
 
@@ -55,7 +55,7 @@ rtk just dev-info
 rtk just check
 rtk just cli
 rtk just gui
-rtk just dev
+rtk go run ./cmd/gui
 rtk just hooks-install
 rtk just check-precommit
 rtk just check-prepush
@@ -101,9 +101,4 @@ Windows installer、Linux AppImage/deb/rpm、macOS notarization、签名和发�
 - `dist/`
 - `cmd/gui/rsrc_windows_*.syso`
 
-这些生成物根据项目开发规范提交：
-
-- `frontend/bindings/`
-- `internal/gui/webassets/`
-
-修改前端或 Wails 暴露面后，仍需按 `docs/development.md` 的规则生成并提交对应文件。
+GUI 使用 Go 1.27.3+ 和 MyGo 原生控件，无前端构建步骤。macOS 打包用系统 `sips` 生成 `.icns` 并签名；Windows 资源由固定版本的 `go-winres` 从品牌 PNG、manifest 和版本描述生成。GUI 的 zip 名称、`.app` 结构、版本注入和更新渠道保持不变。

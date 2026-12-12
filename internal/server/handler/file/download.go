@@ -2,7 +2,9 @@ package file
 
 import (
 	"bufio"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"mime"
@@ -82,35 +84,56 @@ func (a *agent) file(c *gin.Context) {
 	}
 	defer func(src *os.File) { _ = src.Close() }(src)
 
-	log.Println("preparing file...")
-	contentLen := share.ContentLen(a.abs)
-
-	c.Status(http.StatusOK)
-	if a.action == "dl" {
-		c.Header("Content-Disposition", "attachment; filename="+filepath.Base(a.rel))
-		c.Header("Content-Length", strconv.Itoa(int(contentLen)))
-	}
-
-	buf := make([]byte, share.BufferLimit)
-	bar := progress.GetBar(a.rel, contentLen, a.outputOrDefault())
-
-	// 小于 buf 时直接读取到 buf 中然后返回
-	if contentLen < int64(len(buf)) {
-		if _, err := io.CopyBuffer(io.MultiWriter(c.Writer, bar), src, buf); err != nil {
-			logDownloadFailure(c)
-			writeDownloadError(c)
-			return
-		}
-		logRequestEvent(c, accesslog.EventDownload, accesslog.ResultSuccess, http.StatusOK)
+	info, err := src.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		c.Status(http.StatusNotFound)
 		return
 	}
-	// 超过 buf 的大小时分片传输
-	if err := a.flush(c, src, buf); err != nil {
+	// A replacement can preserve both size and mtime. Validate the actual bytes
+	// from the same open file, not the path, before accepting an If-Range tag.
+	hash := sha256.New()
+	if n, err := io.Copy(hash, io.NewSectionReader(src, 0, info.Size())); err != nil || n != info.Size() {
 		logDownloadFailure(c)
-		writeDownloadError(c)
+		c.Status(http.StatusInternalServerError)
 		return
 	}
-	logRequestEvent(c, accesslog.EventDownload, accesslog.ResultSuccess, http.StatusOK)
+	c.Header("ETag", fmt.Sprintf(`"%x"`, hash.Sum(nil)))
+	if a.action == "dl" {
+		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(a.rel)}))
+	}
+	w := &downloadWriter{ResponseWriter: c.Writer, agent: a}
+	http.ServeContent(w, c.Request, info.Name(), info.ModTime(), src)
+	status := c.Writer.Status()
+	result := accesslog.ResultSuccess
+	if status >= 400 || w.failed || (w.expected > 0 && w.sent != w.expected) {
+		result = accesslog.ResultFailure
+	}
+	logRequestEvent(c, accesslog.EventDownload, result, status)
+}
+
+// Count only bytes actually written, not seeks and MIME sniffing by ServeContent.
+type downloadWriter struct {
+	http.ResponseWriter
+	agent          *agent
+	bar            io.Writer
+	expected, sent int64
+	failed         bool
+}
+
+func (w *downloadWriter) Write(p []byte) (int, error) {
+	if w.bar == nil {
+		w.expected, _ = strconv.ParseInt(w.Header().Get("Content-Length"), 10, 64)
+		if w.expected > 0 {
+			w.bar = progress.GetBar(w.agent.rel, w.expected, w.agent.outputOrDefault())
+		} else {
+			w.bar = io.Discard
+		}
+	}
+	n, err := w.ResponseWriter.Write(p)
+	w.sent += int64(n)
+	_, _ = w.bar.Write(p[:n])
+	w.failed = w.failed || err != nil
+	return n, err
 }
 
 func (a *agent) dir(c *gin.Context) {

@@ -677,6 +677,8 @@
                     <span class="file-picker-name" data-file-name>未选择文件</span>
                     <label class="button" for="uploadFile" data-upload-choose>选择文件</label>
                     <button class="button primary" type="submit" data-upload-submit disabled>上传</button>
+                    <label><input type="checkbox" data-basic-upload> 普通上传（不续传，允许覆盖同名文件）</label>
+                    <noscript><button type="submit">普通上传</button></noscript>
                 </form>
                 <div class="upload-feedback" data-upload-feedback hidden>
                     <div class="upload-status-line" data-upload-status-line>
@@ -777,6 +779,7 @@
         </section>
     </main>
 
+    {{if .upload}}<script src="/assets/sha256.min.js"></script><script src="/assets/resume.js"></script>{{end}}
     <script>
         (function () {
             var shell = document.getElementById("fileBrowser");
@@ -958,6 +961,31 @@
                         return;
                     }
 
+                    var basic = uploadForm.querySelector('[data-basic-upload]').checked;
+                    if (!basic && window.oneTinyResume && window.sha256 && window.fetch && Blob.prototype.arrayBuffer) {
+                        event.preventDefault();
+                        var file = fileInput.files[0];
+                        var dir = uploadForm.elements.path.value;
+                        var confirmed = 0;
+                        setUploadBusy(true);
+                        setUploadProgress(0, '正在识别文件...', '');
+                        window.oneTinyResume.upload(file, dir, function (percent, text) {
+                            confirmed = percent;
+                            setUploadProgress(percent, text, '');
+                        }).then(function () {
+                            setUploadProgress(100, '上传成功', 'success');
+                            window.location.reload();
+                        }).catch(function (err) {
+                            setUploadBusy(false);
+                            setUploadProgress(confirmed, (err.status ? err.message : '未完成，请检查网络或登录状态') + '；再点上传可重试。', 'error');
+                        });
+                        return;
+                    }
+                    if (!basic) {
+                        event.preventDefault();
+                        setUploadProgress(0, '此浏览器不支持续传；如需从头上传，请先勾选普通上传。', 'error');
+                        return;
+                    }
                     if (!window.FormData || !window.XMLHttpRequest) {
                         return;
                     }

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/tcp404/OneTiny/compare/v0.12.1...v0.13.0) (2026-12-12)
+
+
+### Features
+
+* **gui:** migrate desktop panel to native MyGo ([#32](https://github.com/tcp404/OneTiny/issues/32)) ([5396fee](https://github.com/tcp404/OneTiny/commit/5396fee9570f1b17728f03c93803a684f052c283))
+
 ## [0.12.1](https://github.com/tcp404/OneTiny/compare/v0.12.0...v0.12.1) (2026-08-17)
 
 

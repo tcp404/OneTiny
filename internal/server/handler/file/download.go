@@ -1,12 +1,9 @@
 package file
 
 import (
-	"bufio"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"io"
-	"log"
 	"mime"
 	"net/http"
 	"os"
@@ -142,13 +139,6 @@ func (a *agent) dir(c *gin.Context) {
 		return
 	}
 
-	log.Println("preparing archive directory...")
-	contentLen := share.ContentLen(a.abs)
-	c.Status(http.StatusOK)
-	c.Header("Content-Disposition", "attachment; filename="+filepath.Base(a.rel)+".zip")
-	c.Header("Content-Length", strconv.Itoa(int(contentLen)))
-	c.Header("Content-Type", mime.TypeByExtension("zip"))
-
 	// 创建准备写入的压缩文件
 	srcZip, err := os.CreateTemp(os.TempDir(), "temp.*.zip")
 	if err != nil {
@@ -166,21 +156,21 @@ func (a *agent) dir(c *gin.Context) {
 		return
 	}
 
-	buf := make([]byte, share.BufferLimit)
-	if contentLen < int64(len(buf)) {
-		c.File(srcZip.Name())
-		logRequestEvent(c, accesslog.EventDownload, accesslog.ResultSuccess, http.StatusOK)
+	info, err := srcZip.Stat()
+	if err != nil {
+		handler.ErrorHandle(c, "无法读取归档大小")
 		return
 	}
-	if _, err := srcZip.Seek(0, io.SeekStart); err != nil {
-		logDownloadFailure(c)
-		writeDownloadError(c)
-		return
-	}
-	if err := a.flush(c, srcZip, buf); err != nil {
-		logDownloadFailure(c)
-		writeDownloadError(c)
-		return
+	c.Header("Content-Type", "application/zip")
+	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(a.rel) + ".zip"}))
+	c.Header("Content-Length", strconv.FormatInt(info.Size(), 10))
+	if c.Request.Method != http.MethodHead {
+		w := &downloadWriter{ResponseWriter: c.Writer, agent: a}
+		if _, err := io.CopyN(w, io.NewSectionReader(srcZip, 0, info.Size()), info.Size()); err != nil {
+			logDownloadFailure(c)
+			writeDownloadError(c)
+			return
+		}
 	}
 	logRequestEvent(c, accesslog.EventDownload, accesslog.ResultSuccess, http.StatusOK)
 }
@@ -197,32 +187,6 @@ func (a *agent) readDir(c *gin.Context) {
 		"upload":      a.allowUpload,
 		"files":       files,
 	})
-}
-
-func (a *agent) flush(c *gin.Context, src io.Reader, buf []byte) error {
-	data := bufio.NewReader(src)
-	bar := progress.GetBar(a.rel, share.ContentLen(a.abs), a.outputOrDefault())
-
-	for {
-		n, err := data.Read(buf)
-		if n > 0 {
-			chunk := buf[:n]
-			if _, writeErr := bar.Write(chunk); writeErr != nil {
-				return writeErr
-			}
-			if _, writeErr := c.Writer.Write(chunk); writeErr != nil {
-				return writeErr
-			}
-			c.Writer.(http.Flusher).Flush()
-		}
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (a *agent) outputOrDefault() io.Writer {

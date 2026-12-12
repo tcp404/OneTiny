@@ -1,7 +1,10 @@
 package routes
 
 import (
+	"archive/zip"
+	"bytes"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -12,6 +15,54 @@ import (
 	"github.com/tcp404/OneTiny/internal/runtime"
 	"github.com/tcp404/OneTiny/internal/server/middleware"
 )
+
+func TestDirectoryArchiveResponse(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "photos")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	payload := []byte("photo contents")
+	if err := os.WriteFile(filepath.Join(dir, "one.txt"), payload, 0600); err != nil {
+		t.Fatal(err)
+	}
+	r := gin.New()
+	middleware.Setup(r, runtime.New(runtime.Snapshot{RootPath: root, MaxLevel: 2, Output: io.Discard, SessionVal: "test"}), nil)
+	loadCoreRoute(r)
+	s := httptest.NewServer(r)
+	defer s.Close()
+	url := s.URL + "/file/photos/?action=dl"
+	resp, err := s.Client().Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode != http.StatusOK || resp.ContentLength != int64(len(data)) || resp.Header.Get("Content-Type") != "application/zip" {
+		t.Fatalf("GET: status %d, length %d, read %d, type %q: %v", resp.StatusCode, resp.ContentLength, len(data), resp.Header.Get("Content-Type"), err)
+	}
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := z.Open("one.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	got, err := io.ReadAll(f)
+	if err != nil || !bytes.Equal(got, payload) {
+		t.Fatalf("archive member = %q, err %v", got, err)
+	}
+	head, err := s.Client().Head(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer head.Body.Close()
+	if head.StatusCode != http.StatusOK || head.ContentLength != resp.ContentLength {
+		t.Fatalf("HEAD: status %d, length %d", head.StatusCode, head.ContentLength)
+	}
+}
 
 func TestResumeOrdinaryFile(t *testing.T) {
 	root := t.TempDir()

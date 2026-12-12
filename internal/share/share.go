@@ -102,15 +102,25 @@ func List(rootPath, absPath string) ([]Entry, error) {
 		return nil, err
 	}
 
+	return listEntries(rootPath, absPath, dirEntries)
+}
+
+func listEntries(rootPath, absPath string, dirEntries []os.DirEntry) ([]Entry, error) {
 	relPath, err := filepath.Rel(rootPath, absPath)
 	if err != nil {
 		relPath = strings.TrimPrefix(absPath, rootPath)
 	}
 	relPath = filepath.ToSlash(relPath)
-	entries := make([]Entry, len(dirEntries))
+	entries := make([]Entry, 0, len(dirEntries))
 
-	for i, f := range dirEntries {
-		info, _ := f.Info()
+	for _, f := range dirEntries {
+		info, err := f.Info()
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
 		size := info.Size()
 		deviceAbsPath := filepath.Join(absPath, f.Name())
 		urlRelPath := path.Join(routepath.FileGroupPrefix, relPath, f.Name())
@@ -121,13 +131,13 @@ func List(rootPath, absPath string) ([]Entry, error) {
 			deviceAbsPath += string(filepath.Separator)
 			urlRelPath += string(filepath.Separator)
 		}
-		entries[i] = Entry{
+		entries = append(entries, Entry{
 			DeviceAbsPath: deviceAbsPath,
 			URLRelPath:    urlRelPath,
 			Name:          f.Name(),
 			Size:          eutil.SizeFmt(size),
 			IsDir:         isDir,
-		}
+		})
 	}
 	sort.SliceStable(entries, func(i, j int) bool {
 		if entries[i].IsDir != entries[j].IsDir {

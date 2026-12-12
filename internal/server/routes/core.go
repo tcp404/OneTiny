@@ -12,6 +12,7 @@ func loadCoreRoute(r *gin.Engine) *gin.RouterGroup {
 	fileG := r.Group(routepath.FileGroupPrefix, middleware.CheckLogin, middleware.CheckLevel)
 	{
 		fileG.GET("/*filename", file.Downloader)
+		fileG.HEAD("/*filename", file.Downloader)
 		fileG.POST("/upload", file.Uploader)
 	}
 	return fileG

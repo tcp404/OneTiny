@@ -33,17 +33,17 @@ func TestNativePanelSharesAndNavigates(t *testing.T) {
 		t.Fatal("clipboard does not contain address")
 	}
 	click("停止共享")
-	click("安全")
-	click("登录保护")
+	click("访问权限")
+	click("切换登录保护")
 	if !p.editing || p.status.Config.IsSecure {
 		t.Fatal("protection must wait for credentials")
 	}
 	click("取消")
-	click("访问日志")
+	click("访问记录")
 	if !tt.HasText("暂无匹配的访问日志") {
 		t.Fatal(tt.Texts())
 	}
-	click("关于")
+	click("关于 OneTiny")
 	if !tt.HasText("检查更新") {
 		t.Fatal(tt.Texts())
 	}

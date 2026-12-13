@@ -431,3 +431,22 @@ func pngBytes() []byte {
 		0xde,
 	}
 }
+
+func TestIndexSubmitsSelectedImage(t *testing.T) {
+	store := newTestStore(t, scratch.Limits{MaxItems: 10, MaxItemBytes: 1024})
+	router := newTemplateRouter(t, store)
+
+	req := httptest.NewRequest(http.MethodGet, "/scratch/", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{`data-image-input`, `input.form.submit()`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("scratch page does not wire image upload (%q)\nbody:\n%s", want, body)
+		}
+	}
+}

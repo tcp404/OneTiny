@@ -9,17 +9,22 @@
     <style>
         :root {
             color-scheme: light;
-            --bg: #f4f7f9;
-            --panel: #ffffff;
-            --ink: #17202a;
-            --muted: #68717d;
-            --line: #d9e0e7;
+            --paper: #f2f4f8;
+            --surface: #ffffff;
+            --ink: #1d293d;
+            --muted: #556478;
+            --line: #d6dee8;
             --line-soft: #e7edf2;
-            --brand: #15a678;
-            --brand-dark: #0f7f5d;
-            --blue: #2e6fd3;
-            --danger: #b83d3d;
-            --shadow: 0 12px 30px rgba(26, 38, 52, 0.08);
+            --edge: #bcc8d7;
+            --deep: #203451;
+            --action: #315ac7;
+            --action-hover: #2447a5;
+            --soft: #eaf1ff;
+            --selected: #dce8ff;
+            --mist: #f5f7fb;
+            --danger: #9f382f;
+            --success: #246449;
+            --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
         }
 
         * {
@@ -29,12 +34,9 @@
         body {
             margin: 0;
             min-height: 100vh;
-            background: var(--bg);
+            background: var(--paper);
             color: var(--ink);
-            font-family: Inter, "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-            font-size: 14px;
-            line-height: 1.5;
-            letter-spacing: 0;
+            font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
             -webkit-font-smoothing: antialiased;
         }
 
@@ -47,382 +49,406 @@
         input,
         textarea {
             font: inherit;
-            letter-spacing: 0;
+            color: inherit;
         }
 
-        .shell {
-            width: min(1080px, calc(100vw - 32px));
-            margin: 0 auto;
-            padding: 28px 0 40px;
+        button {
+            cursor: pointer;
         }
 
-        .topbar {
+        .sprite {
+            position: absolute;
+            width: 0;
+            height: 0;
+            overflow: hidden;
+        }
+
+        .icon {
+            width: 16px;
+            height: 16px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.7;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .frame {
+            width: min(1180px, calc(100vw - 32px));
+            margin: 22px auto 40px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 26px rgba(29, 41, 61, 0.07);
+        }
+
+        .browser-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
-            margin-bottom: 18px;
+            gap: 14px;
+            padding: 18px 26px;
+            border-bottom: 1px solid var(--line);
         }
 
         .brand {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
             min-width: 0;
         }
 
         .brand-logo {
-            width: 48px;
-            height: 48px;
+            width: 34px;
+            height: 34px;
             border-radius: 8px;
-            flex: 0 0 auto;
             display: block;
-            background: #fff;
+            flex: none;
             object-fit: contain;
-            box-shadow: 0 1px 3px rgba(26, 38, 52, 0.08);
         }
 
-        .brand-title {
-            min-width: 0;
+        .brand strong {
+            font-size: 20px;
+            letter-spacing: -0.03em;
         }
 
-        .brand-title strong {
-            display: block;
-            font-size: 18px;
-            line-height: 1.2;
-        }
-
-        .brand-title span {
-            display: block;
-            margin-top: 4px;
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 11px;
+            border-radius: 20px;
+            background: var(--mist);
             color: var(--muted);
             font-size: 12px;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            font-weight: 600;
             white-space: nowrap;
         }
 
-        .top-actions,
-        .form-actions,
-        .item-actions {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 8px;
-            flex-wrap: wrap;
+        .chip .icon {
+            width: 14px;
+            height: 14px;
+            color: var(--action);
         }
 
-        .button,
-        .nav-button {
-            min-height: 34px;
-            border: 1px solid var(--line);
+        .clientbody {
+            padding: 26px 32px 34px;
+        }
+
+        .title-line {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .kicker {
+            display: block;
+            color: var(--muted);
+            font: 650 10px/1.5 var(--mono);
+            letter-spacing: 0.14em;
+            margin-bottom: 4px;
+        }
+
+        .title-line h1 {
+            margin: 0 0 6px;
+            font-size: 36px;
+            line-height: 1.2;
+            letter-spacing: -0.05em;
+        }
+
+        .note {
+            margin: 0;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .clientnav {
+            display: flex;
+            gap: 20px;
+            border-bottom: 1px solid var(--line);
+            margin-bottom: 18px;
+        }
+
+        .clientnav a {
+            padding: 9px 2px;
+            border-bottom: 2px solid transparent;
+            color: var(--muted);
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .clientnav a:hover {
+            color: var(--ink);
+        }
+
+        .clientnav a[aria-current="page"] {
+            color: var(--ink);
+            border-bottom-color: var(--ink);
+        }
+
+        .error {
+            margin-bottom: 14px;
+            padding: 9px 12px;
+            border-left: 3px solid var(--danger);
             border-radius: 6px;
+            background: #fbece9;
+            color: var(--danger);
+            font-size: 13px;
+        }
+
+        .button {
+            min-height: 38px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 7px;
-            background: var(--panel);
+            padding: 0 13px;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: var(--surface);
             color: var(--ink);
-            padding: 0 12px;
-            font-size: 12px;
-            font-weight: 700;
+            font-size: 13px;
+            font-weight: 600;
             white-space: nowrap;
-            cursor: pointer;
         }
 
-        .button.primary,
-        .nav-button.is-active {
-            border-color: var(--brand);
-            background: var(--brand);
+        .button:hover {
+            background: var(--soft);
+        }
+
+        .button.primary {
+            background: var(--action);
+            border-color: var(--action);
             color: #fff;
         }
 
-        .button:hover,
-        .button:focus,
-        .nav-button:hover,
-        .nav-button:focus {
-            border-color: var(--brand);
-            outline: none;
-        }
-
-        .panel,
-        .item-card,
-        .error {
-            border: 1px solid var(--line);
-            border-radius: 8px;
-            background: var(--panel);
-            box-shadow: var(--shadow);
-        }
-
-        .error {
-            margin-bottom: 12px;
-            border-color: rgba(184, 61, 61, 0.32);
-            background: #fff7f7;
-            color: var(--danger);
-            padding: 12px 14px;
-            font-weight: 700;
+        .button.primary:hover {
+            background: var(--action-hover);
+            border-color: var(--action-hover);
         }
 
         .composer {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
-            gap: 12px;
-            margin-bottom: 16px;
-        }
-
-        .panel {
-            padding: 16px;
-            box-shadow: none;
-        }
-
-        .panel h1,
-        .panel h2 {
-            margin: 0 0 10px;
-            font-size: 16px;
-            line-height: 1.3;
-        }
-
-        .panel-meta,
-        .item-meta,
-        .empty-state {
-            color: var(--muted);
-            font-size: 12px;
-        }
-
-        .field {
-            width: 100%;
+            gap: 10px;
+            margin-bottom: 14px;
+            padding: 18px;
             border: 1px solid var(--line);
-            border-radius: 7px;
-            background: #fff;
-            color: var(--ink);
+            border-radius: 10px;
+            background: var(--surface);
+        }
+
+        .composer h2 {
+            margin: 0;
+            font-size: 17px;
+            letter-spacing: -0.02em;
+        }
+
+        .composer textarea {
+            width: 100%;
+            min-height: 76px;
+            padding: 10px 11px;
+            border: 1px solid var(--edge);
+            border-radius: 8px;
+            background: var(--mist);
+            font-size: 14px;
+            resize: vertical;
             outline: none;
         }
 
-        .field:focus {
-            border-color: var(--brand);
-            box-shadow: 0 0 0 3px rgba(21, 166, 120, 0.14);
+        .composer textarea:focus-visible {
+            border-color: var(--action);
+            outline: 2px solid var(--action);
+            outline-offset: 1px;
         }
 
-        textarea.field {
-            min-height: 144px;
-            resize: vertical;
-            padding: 10px 12px;
-            overflow-wrap: anywhere;
-        }
-
-        .file-field {
-            min-height: 42px;
-            padding: 9px 10px;
-        }
-
-        .form-actions {
-            margin-top: 10px;
-        }
-
-        .list-header {
+        .actions {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            margin: 18px 0 10px;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-top: 2px;
         }
 
-        .list-header h2 {
-            margin: 0;
-            font-size: 16px;
+        .link {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 0;
+            border: 0;
+            background: none;
+            color: var(--deep);
+            font-size: 13px;
+            font-weight: 650;
+            cursor: pointer;
         }
 
-        .items {
+        .link:hover {
+            text-decoration: underline;
+        }
+
+        .link .icon {
+            width: 15px;
+            height: 15px;
+        }
+
+        .scratch-list {
             display: grid;
             gap: 12px;
         }
 
         .item-card {
-            padding: 14px;
-            box-shadow: none;
+            padding: 18px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--surface);
         }
 
-        .item-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 10px;
+        .scratch-card {
+            display: grid;
+            gap: 10px;
         }
 
-        .item-title {
-            min-width: 0;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-weight: 800;
-        }
-
-        .item-badge {
-            flex: 0 0 auto;
-            border-radius: 6px;
-            background: #e8f7f1;
-            color: var(--brand-dark);
-            padding: 4px 7px;
-            font-size: 11px;
-            font-weight: 800;
-        }
-
-        .item-id {
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            color: var(--muted);
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-            font-size: 12px;
-        }
-
-        .text-preview {
-            width: 100%;
-            min-height: 112px;
-            border: 1px solid var(--line-soft);
-            border-radius: 7px;
-            background: #f9fbfc;
-            color: var(--ink);
-            padding: 10px 12px;
-            resize: vertical;
-            overflow: auto;
-            overflow-wrap: anywhere;
+        .scratch-text {
+            margin: 0;
             white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-size: 14px;
+            line-height: 1.6;
         }
 
         .image-preview {
             display: block;
+            width: auto;
             max-width: 100%;
-            max-height: 460px;
-            border: 1px solid var(--line-soft);
-            border-radius: 8px;
-            background: #f9fbfc;
+            max-height: 160px;
             object-fit: contain;
-        }
-
-        .empty-state {
-            border: 1px dashed var(--line);
             border-radius: 8px;
-            background: rgba(255, 255, 255, 0.7);
-            padding: 36px 18px;
-            text-align: center;
+            background: var(--mist);
         }
 
-        [data-copy-done] {
-            color: var(--brand-dark);
+        .empty-note {
+            color: var(--muted);
+            font-size: 13px;
         }
 
-        @media (max-width: 760px) {
-            .shell {
-                width: min(100vw - 20px, 1080px);
-                padding-top: 14px;
-            }
+        .visually-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            overflow: hidden;
+        }
 
-            .topbar,
-            .composer,
-            .item-head {
-                align-items: stretch;
-                grid-template-columns: 1fr;
-                flex-direction: column;
-            }
-
-            .top-actions,
-            .form-actions,
-            .item-actions {
-                justify-content: stretch;
-            }
-
-            .top-actions .nav-button,
-            .form-actions .button,
-            .item-actions .button {
+        @media (max-width: 720px) {
+            .frame {
                 width: 100%;
+                margin: 0;
+                border: 0;
+                border-radius: 0;
+                box-shadow: none;
+            }
+
+            .browser-head {
+                padding: 14px 16px;
+            }
+
+            .clientbody {
+                padding: 18px 14px 28px;
+            }
+
+            .title-line h1 {
+                font-size: 28px;
+            }
+
+            .composer,
+            .items {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .clientnav {
+                gap: 16px;
             }
         }
     </style>
 </head>
 
 <body>
-    <main class="shell" id="scratchPage">
-        <header class="topbar">
-            <div class="brand">
+    <svg class="sprite" aria-hidden="true" focusable="false">
+        <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5h6l2 2h10v12H3V7Z"/></symbol>
+        <symbol id="i-net" viewBox="0 0 24 24"><path d="M8 4h8v6H8z"/><path d="M3 16h6v5H3z"/><path d="M15 16h6v5h-6z"/><path d="M12 10v3H6v3m6-3h6v3"/></symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 7h11v14H8z"/><path d="M5 16H3V3h12v1"/></symbol>
+        <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5"/><path d="M4 16v4h16v-4"/></symbol>
+    </svg>
+
+    <main class="frame" id="scratchPage">
+        <header class="browser-head">
+            <a class="brand" href="/file/?action=view">
                 <img class="brand-logo" src="/logo.png" alt="OneTiny">
-                <div class="brand-title">
-                    <strong>OneTiny</strong>
-                    <span>局域网临时文本与图片</span>
-                </div>
-            </div>
-            <nav class="top-actions" aria-label="主导航">
-                <a class="nav-button" href="/file/">文件共享</a>
-                <a class="nav-button is-active" href="/scratch/" aria-current="page">临时列表</a>
-            </nav>
+                <strong>OneTiny</strong>
+            </a>
+            <span class="chip"><svg class="icon"><use href="#i-net"></use></svg>局域网共享</span>
         </header>
 
-        {{if .error}}
-        <div class="error" role="alert">{{.error}}</div>
-        {{end}}
-
-        <section class="composer" aria-label="新增临时内容">
-            <form class="panel" action="/scratch/items" method="post" data-text-form>
-                <h1>添加文本</h1>
-                <input type="hidden" name="kind" value="text">
-                <textarea class="field" name="text" placeholder="粘贴或输入要临时共享的文本"></textarea>
-                <div class="form-actions">
-                    <button class="button primary" type="submit">添加文本</button>
+        <section class="clientbody">
+            <div class="title-line">
+                <div>
+                    <span class="kicker">临时列表　/　SCRATCH SPACE</span>
+                    <h1>临时列表</h1>
+                    <p class="note">跨设备传一段文字或一张图；退出 OneTiny 后不保留。</p>
                 </div>
-            </form>
-
-            <form class="panel" action="/scratch/items" method="post" enctype="multipart/form-data" data-image-form>
-                <h2>添加图片</h2>
-                <p class="panel-meta">支持 PNG、JPEG、GIF、WebP。容量限制：{{.limits.MaxItemBytes}} B，最多保留 {{.limits.MaxItems}} 项。</p>
-                <input type="hidden" name="kind" value="image">
-                <input class="field file-field" type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp">
-                <div class="form-actions">
-                    <button class="button primary" type="submit">上传图片</button>
-                </div>
-            </form>
-        </section>
-
-        <section aria-label="临时内容列表">
-            <div class="list-header">
-                <h2>临时内容</h2>
-                <div class="panel-meta">{{len .items}} / {{.limits.MaxItems}} 项</div>
             </div>
 
-            {{if .items}}
-            <div class="items">
-                {{range $item := .items}}
-                <article class="item-card">
-                    <div class="item-head">
-                        <div class="item-title">
-                            {{if eq $item.Kind "image"}}
-                            <span class="item-badge">图片</span>
-                            {{else}}
-                            <span class="item-badge">文本</span>
-                            {{end}}
-                            <span class="item-id">{{$item.ID}}</span>
-                        </div>
-                        <div class="item-meta">{{$item.Size}} B</div>
-                    </div>
+            <nav class="clientnav" aria-label="客户端导航">
+                <a href="/file/?action=view">文件</a>
+                <a href="/scratch/" aria-current="page">临时列表</a>
+            </nav>
 
+            {{if .error}}
+            <div class="error" role="alert">{{.error}}</div>
+            {{end}}
+
+            <section class="composer" aria-label="新增临时内容">
+                <h2>跨设备传一段文字或一张图</h2>
+                <p class="note">临时列表不写入共享文件夹，退出 OneTiny 后不保留。</p>
+                <form action="/scratch/items" method="post" data-text-form>
+                    <input type="hidden" name="kind" value="text">
+                    <textarea name="text" rows="2" maxlength="2000" placeholder="粘贴要在另一台设备上使用的文字…" aria-label="临时文本"></textarea>
+                    <div class="actions">
+                        <button class="button primary" type="submit">添加文本</button>
+                        <label class="button" for="scratchImage">添加图片</label>
+                    </div>
+                </form>
+                <form action="/scratch/items" method="post" enctype="multipart/form-data" data-image-form>
+                    <input type="hidden" name="kind" value="image">
+                    <input class="visually-hidden" id="scratchImage" type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp" data-image-input>
+                </form>
+            </section>
+
+            {{if .items}}
+            <div class="scratch-list">
+                {{range $item := .items}}
+                <article class="item-card scratch-card">
+                    <span class="kicker">{{if eq $item.Kind "image"}}图片 / IMAGE{{else}}文本 / TEXT{{end}}</span>
                     {{if eq $item.Kind "image"}}
                     <img class="image-preview" src="/scratch/items/{{$item.ID}}" alt="临时图片">
-                    <div class="item-actions" style="margin-top: 10px;">
-                        <a class="button" href="/scratch/items/{{$item.ID}}?download=1">下载图片</a>
-                    </div>
                     {{else}}
-                    <textarea class="text-preview" readonly data-copy-source>{{printf "%s" $item.Preview}}</textarea>
-                    <div class="item-actions" style="margin-top: 10px;">
-                        <button class="button" type="button" data-copy-button data-copy-url="/scratch/items/{{$item.ID}}">复制文本</button>
-                        <a class="button" href="/scratch/items/{{$item.ID}}?download=1">下载文本</a>
-                    </div>
+                    <p class="scratch-text" data-copy-source>{{printf "%s" $item.Preview}}</p>
                     {{end}}
+                    <div class="actions">
+                        {{if ne $item.Kind "image"}}
+                        <button class="link" type="button" data-copy-button data-copy-url="/scratch/items/{{$item.ID}}"><svg class="icon"><use href="#i-copy"></use></svg>复制文本</button>
+                        {{end}}
+                        <a class="link" href="/scratch/items/{{$item.ID}}?download=1"><svg class="icon"><use href="#i-down"></use></svg>{{if eq $item.Kind "image"}}下载图片{{else}}下载文本{{end}}</a>
+                    </div>
                 </article>
                 {{end}}
             </div>
             {{else}}
-            <div class="empty-state">暂无临时内容</div>
+            <p class="empty-note">还没有内容。粘贴文字或选择图片后，会出现在这里。</p>
             {{end}}
         </section>
     </main>
@@ -562,7 +588,7 @@
                         }
                         return response.text();
                     })
-                    : Promise.resolve(source ? source.value : "");
+                    : Promise.resolve(source ? (typeof source.value === "string" ? source.value : source.textContent) : "");
                 textPromise.then(function (text) {
                     return copyText(text);
                 }).then(function () {
@@ -577,7 +603,19 @@
                 });
             });
         })();
-    </script>
+
+        (function () {
+            var input = document.querySelector("[data-image-input]");
+            if (!input) {
+                return;
+            }
+            input.addEventListener("change", function () {
+                if (input.files && input.files.length) {
+                    input.form.submit();
+                }
+            });
+        })();
+        </script>
 </body>
 
 </html>

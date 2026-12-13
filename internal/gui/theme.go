@@ -11,27 +11,32 @@ import (
 // The panel follows the wireframe's雾蓝 palette: a paper background, white
 // surfaces, a deep navy hero and cobalt actions.
 var (
-	colorBG          = ui.Hex("#f2f4f8")
-	colorMist        = ui.Hex("#f5f7fb")
-	colorSurface     = ui.Hex("#ffffff")
-	colorInk         = ui.Hex("#1d293d")
-	colorMuted       = ui.Hex("#556478")
-	colorLine        = ui.Hex("#d6dee8")
-	colorEdge        = ui.Hex("#bcc8d7")
-	colorDeep        = ui.Hex("#203451")
-	colorAction      = ui.Hex("#315ac7")
-	colorActionHover = ui.Hex("#2447a5")
-	colorSoft        = ui.Hex("#eaf1ff")
-	colorSelected    = ui.Hex("#dce8ff")
-	colorOnDark      = ui.Hex("#c1d1e6")
-	colorHairline    = ui.Hex("#61738c")
-	colorSuccess     = ui.Hex("#246449")
-	colorSuccessBG   = ui.Hex("#e5f3e9")
-	colorDanger      = ui.Hex("#9f382f")
-	colorDangerBG    = ui.Hex("#fbece9")
-	colorWarning     = ui.Hex("#825208")
-	colorWarningBG   = ui.Hex("#fff6e3")
-	colorOffBG       = ui.Hex("#eceff3")
+	colorBG           = ui.Hex("#f2f4f8")
+	colorMist         = ui.Hex("#f5f7fb")
+	colorSurface      = ui.Hex("#ffffff")
+	colorInk          = ui.Hex("#1d293d")
+	colorMuted        = ui.Hex("#556478")
+	colorLine         = ui.Hex("#d6dee8")
+	colorEdge         = ui.Hex("#bcc8d7")
+	colorDeep         = ui.Hex("#203451")
+	colorAction       = ui.Hex("#315ac7")
+	colorActionHover  = ui.Hex("#2447a5")
+	colorSoft         = ui.Hex("#eaf1ff")
+	colorSelected     = ui.Hex("#dce8ff")
+	colorOnDark       = ui.Hex("#c1d1e6")
+	colorHairline     = ui.Hex("#61738c")
+	colorSuccess      = ui.Hex("#246449")
+	colorSuccessBG    = ui.Hex("#e5f3e9")
+	colorDanger       = ui.Hex("#9f382f")
+	colorDangerBG     = ui.Hex("#fbece9")
+	colorWarning      = ui.Hex("#825208")
+	colorWarningBG    = ui.Hex("#fff6e3")
+	colorOffBG        = ui.Hex("#eceff3")
+	colorPowerOn      = ui.Hex("#2f7d5a")
+	colorPowerOnRing  = ui.Hex("#57a37e")
+	colorPowerOff     = ui.Hex("#b4453a")
+	colorPowerOffRing = ui.Hex("#d06f63")
+	colorDeepSoft     = ui.Hex("#eaf1ff")
 )
 
 func panelTheme() *ui.Theme {
@@ -62,11 +67,11 @@ func card(c *ui.Context, fn func()) ui.Element {
 }
 
 func kicker(c *ui.Context, text string) {
-	ui.Text(c, text).FontSize(10).LetterSpacing(1.6).FontWeight(650).TextColor(colorMuted)
+	ui.Text(c, text).FontSize(10).LetterSpacing(1.2).FontWeight(650).TextColor(colorMuted)
 }
 
 func pageTitle(c *ui.Context, title string) {
-	ui.Text(c, title).FontSize(30).Bold().LetterSpacing(-0.6)
+	ui.Text(c, title).FontSize(32).Bold().LetterSpacing(-1.7)
 }
 
 // textLink is a quiet action that reads as a link with an optional icon.

@@ -81,7 +81,7 @@ func Run(deps Dependencies) error {
 	desktop.OnQuitCanceled(func() { quitting = false })
 	desktop.OnQuit(service.shutdown)
 	desktop.WhenReady(func() {
-		win = mygo.NewWindow(mygo.WindowOptions{Title: "OneTiny", Width: 1080, Height: 760, MinWidth: 920, MinHeight: 640, Content: ui.View(p.view)})
+		win = mygo.NewWindow(mygo.WindowOptions{Title: "OneTiny", Width: 1080, Height: 760, MinWidth: 920, MinHeight: 640, TitleBarStyle: mygo.TitleBarHiddenInset, Content: ui.View(p.view)})
 		dialogs.window = win
 		p.launch = func(work func() func()) { go func() { done := work(); win.Update(done) }() }
 		p.refreshRecent()

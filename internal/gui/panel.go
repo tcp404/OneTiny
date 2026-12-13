@@ -59,6 +59,7 @@ type panel struct {
 	logStarts  []*accesslog.Cursor
 	logIndex   int
 	logOpen    int
+	navHover   string
 	recent     []app.LogEntryDTO
 }
 
@@ -153,7 +154,7 @@ func (p *panel) view(c *ui.Context) {
 	c.SetTheme(p.theme)
 	ui.Row(c).Fill().Children(func() {
 		p.rail(c)
-		ui.Column(c).Grow(1).FillHeight().Padding(24).Gap(14).Children(func() {
+		ui.Column(c).Grow(1).FillHeight().Padding(32).Gap(14).Children(func() {
 			p.title(c)
 			if p.notice != "" {
 				ui.Text(c, p.notice).FontSize(13).TextColor(colorAction)
@@ -176,33 +177,59 @@ func (p *panel) view(c *ui.Context) {
 }
 
 func (p *panel) rail(c *ui.Context) {
-	ui.Column(c).Width(228).FillHeight().Padding(14, 12).Gap(10).Background(colorMist).BorderWidth(0, 1, 0, 0).BorderColor(colorLine).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Gap(9).Padding(4, 4).Children(func() {
-			ui.Image(c, p.brand).Width(28).Height(28)
-			ui.Text(c, "OneTiny").FontSize(19).Bold()
+	bar := c.TitleBar()
+	top := 26 - float32(bar.Bottom)
+	if top < 8 {
+		top = 8
+	}
+	ui.Column(c).Width(190).FillHeight().Background(colorMist).BorderWidth(0, 1, 0, 0).BorderColor(colorLine).Children(func() {
+		if bar.Bottom > 0 {
+			ui.Row(c).Height(float32(bar.Bottom)).FillWidth().DragWindow()
+		}
+		ui.Column(c).Grow(1).Padding(top, 14, 14, 14).Gap(26).Children(func() {
+			ui.Row(c).AlignItems(ui.Center).Gap(10).Margin(0, 0, 0, 6).DragWindow().Children(func() {
+				ui.Image(c, p.brand).Width(28).Height(28)
+				ui.Text(c, "OneTiny").FontSize(20).Bold().LetterSpacing(-1)
+			})
+			ui.Column(c).Children(func() {
+				ui.Text(c, "管理端 / HOST").FontSize(10).LetterSpacing(1.2).FontWeight(650).TextColor(colorMuted).Padding(0, 9).Margin(0, 0, 9, 0)
+				ui.Column(c).Children(func() {
+					p.navItem(c, "home", iconHome, "共享概览")
+					p.navItem(c, "perm", iconShield, "访问权限")
+					p.navItem(c, "logs", iconLog, "访问记录")
+				})
+			})
+			ui.Box(c).Grow(1)
+			ui.Column(c).Padding(14, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(colorLine).Children(func() {
+				p.navItem(c, "about", iconInfo, "关于 OneTiny")
+			})
 		})
-		kicker(c, "管理端 / HOST")
-		main := ui.Sidebar(c, &p.page, func() {
-			ui.SidebarItem(c, "home", iconHome, "共享概览")
-			ui.SidebarItem(c, "perm", iconShield, "访问权限")
-			ui.SidebarItem(c, "logs", iconLog, "访问记录")
-		}).Grow(1).Background(colorMist)
-		if main.Changed() {
-			p.onPageChange()
-		}
-		ui.Box(c).Height(1).FillWidth().Background(colorLine)
-		about := ui.Sidebar(c, &p.page, func() {
-			ui.SidebarItem(c, "about", iconInfo, "关于 OneTiny")
-		}).Background(colorMist)
-		if about.Changed() {
-			p.onPageChange()
-		}
 	})
+}
+
+func (p *panel) navItem(c *ui.Context, page string, icon *ui.SVG, label string) {
+	selected := p.page == page
+	background, foreground, weight := ui.Transparent, colorMuted, 500
+	if selected {
+		background, foreground, weight = colorSelected, colorDeep, 700
+	} else if p.navHover == page {
+		background, foreground = ui.Hex("#ebeff6"), colorInk
+	}
+	item := ui.ButtonBase(c).Height(40).FillWidth().Margin(2, 0).Padding(10, 11).Radius(7).Gap(8).Justify(ui.Start).Background(background).Cursor(ui.CursorPointer).Label(label).Children(func() {
+		ui.Icon(c, icon).FontSize(18).TextColor(foreground)
+		ui.Text(c, label).FontSize(14).FontWeight(weight).TextColor(foreground)
+	})
+	if item.Hovered() {
+		p.navHover = page
+	} else if p.navHover == page {
+		p.navHover = ""
+	}
+	item.OnClick(func() { p.navigate(page) })
 }
 
 func (p *panel) title(c *ui.Context) {
 	meta := pageMeta[p.page]
-	ui.Row(c).AlignItems(ui.Center).Gap(12).Children(func() {
+	ui.Row(c).AlignItems(ui.Center).Gap(12).Margin(0, 0, 9, 0).DragWindow().Children(func() {
 		ui.Column(c).Grow(1).Gap(3).Children(func() {
 			kicker(c, "HOST PANEL　/　"+meta.no)
 			pageTitle(c, meta.title)
@@ -227,35 +254,51 @@ func (p *panel) homePage(c *ui.Context) {
 }
 
 func (p *panel) hero(c *ui.Context) {
-	ui.Row(c).Padding(22).Gap(18).Radius(12).Background(colorDeep).Children(func() {
-		ui.Column(c).Grow(1).Gap(10).Children(func() {
-			ui.Row(c).AlignItems(ui.Center).Gap(12).Children(func() {
-				ui.Column(c).Grow(1).Gap(4).Children(func() {
-					kickerOnDark(c, "共享服务")
-					statusBadge(c, p.status.Running).AlignSelf(ui.Start)
-				})
-				if p.status.Running {
-					ui.Button(c, "停止共享").Disabled(p.busy).OnClick(func() { p.change(p.service.StopSharing, false) })
-				} else {
-					ui.PrimaryButton(c, "启动共享").Disabled(p.busy).OnClick(func() { p.change(p.service.StartSharing, false) })
-				}
-			})
-			ui.Box(c).Height(1).FillWidth().Background(colorHairline)
-			kickerOnDark(c, ternary(p.status.Running, "局域网地址", "共享目录已就绪"))
-			if p.status.Running {
-				ui.Text(c, p.status.Address).FontSize(30).Bold().TextColor(colorSurface).SingleLine()
-			} else {
-				ui.Text(c, "准备好后，开始共享").FontSize(30).Bold().TextColor(colorSurface)
-			}
-			ui.Text(c, p.heroHint()).FontSize(13).TextColor(colorOnDark)
-			ui.Row(c).Gap(10).Children(func() {
-				ui.PrimaryButton(c, "复制地址").Disabled(p.status.Address == "").OnClick(func() {
-					c.WriteClipboardThen(p.status.Address, func(err error) { p.result(err, "地址已复制") })
-				})
-				textLinkOnDark(c, "查看访客页面", iconOut).OnClick(func() { p.result(p.service.OpenShareAddress(), "") })
+	ui.Column(c).Padding(24, 26).Radius(12).Background(colorDeep).Children(func() {
+		ui.Row(c).FillWidth().Padding(0, 0, 13, 0).BorderWidth(0, 0, 1, 0).BorderColor(colorHairline).Children(func() {
+			ui.Column(c).Gap(4).Children(func() {
+				kickerOnDark(c, "共享服务")
+				statusBadge(c, p.status.Running).AlignSelf(ui.Start)
 			})
 		})
-		ui.Image(c, heroArt).Width(150).AlignSelf(ui.Center)
+		ui.Row(c).Margin(17, 0, 0, 0).Gap(24).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).Children(func() {
+				ui.Text(c, ternary(p.status.Running, "局域网地址", "共享目录已就绪")).FontSize(10).LetterSpacing(1.2).FontWeight(650).TextColor(colorOnDark).Margin(0, 0, 6, 0)
+				if p.status.Running {
+					ui.Text(c, p.status.Address).FontSize(30).Bold().LetterSpacing(-1.35).LineHeight(1.35).TextColor(colorSurface).SingleLine()
+				} else {
+					ui.Text(c, "准备好后，开始共享").FontSize(30).Bold().LetterSpacing(-1.35).LineHeight(1.35).TextColor(colorSurface)
+				}
+				ui.Text(c, p.heroHint()).FontSize(13).LineHeight(1.55).TextColor(colorOnDark).Margin(4, 0, 0, 0)
+				ui.Row(c).Margin(17, 0, 0, 0).Gap(10).AlignItems(ui.Center).Children(func() {
+					copy := ui.ButtonBase(c).Height(38).Padding(8, 13).Radius(7).Gap(7).Background(colorDeepSoft).Disabled(p.status.Address == "").Cursor(ui.CursorPointer).Children(func() {
+						ui.Icon(c, iconCopy).FontSize(14).TextColor(colorDeep)
+						ui.Text(c, "复制地址").FontSize(13).FontWeight(600).TextColor(colorDeep)
+					})
+					copy.OnClick(func() { c.WriteClipboardThen(p.status.Address, func(err error) { p.result(err, "地址已复制") }) })
+					textLinkOnDark(c, "查看访客页面", iconOut).OnClick(func() { p.result(p.service.OpenShareAddress(), "") })
+				})
+			})
+			p.powerButton(c)
+		})
+	})
+}
+
+func (p *panel) powerButton(c *ui.Context) {
+	running := p.status.Running
+	background, ring, label := colorPowerOn, colorPowerOnRing, "停止共享"
+	if !running {
+		background, ring, label = colorPowerOff, colorPowerOffRing, "启动共享"
+	}
+	button := ui.ButtonBase(c).Width(104).Height(104).Radius(52).Background(background).Border(3, ring).Shadow(0, 8, 22, 0, ui.RGBA(0, 0, 0, 0.28)).Disabled(p.busy).Cursor(ui.CursorPointer).Label(label).Tooltip(label).Children(func() {
+		ui.Icon(c, iconPower).FontSize(40).TextColor(ui.Hex("#f4f8ff"))
+	})
+	button.OnClick(func() {
+		if running {
+			p.change(p.service.StopSharing, false)
+			return
+		}
+		p.change(p.service.StartSharing, false)
 	})
 }
 
@@ -617,7 +660,7 @@ func ternary[T any](ok bool, yes, no T) T {
 }
 
 func kickerOnDark(c *ui.Context, text string) {
-	ui.Text(c, text).FontSize(10).LetterSpacing(1.6).FontWeight(650).TextColor(colorOnDark)
+	ui.Text(c, text).FontSize(10).LetterSpacing(1.2).FontWeight(650).TextColor(colorOnDark)
 }
 
 func textLinkOnDark(c *ui.Context, label string, icon *ui.SVG) ui.Element {

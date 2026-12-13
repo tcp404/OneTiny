@@ -19,7 +19,7 @@ var (
 	iconFile   = loadIcon("file")
 	iconUp     = loadIcon("up")
 	iconDown   = loadIcon("down")
-	heroArt    = loadIcon("hero")
+	iconPower  = loadIcon("power")
 )
 
 func loadIcon(name string) *ui.SVG {

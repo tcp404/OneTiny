@@ -20,7 +20,11 @@ var (
 	ErrServerAlreadyRunning = errors.New("server already running")
 	ErrServerNotRunning     = errors.New("server not running")
 	ErrRuntimeRequired      = errors.New("runtime config required")
+	ErrPreviousShutdown     = errors.New("新端口已生效，但旧服务未能正常收尾")
 )
+
+// shutdownPreviousServer is a test seam for a failure the OS makes hard to stage.
+var shutdownPreviousServer = shutdownPrevious
 
 type Dependencies struct {
 	Runtime   *runtime.Runtime
@@ -203,7 +207,9 @@ func (m *Manager) RestartWithSnapshot(snapshot runtime.Snapshot, commit func() e
 
 	closeNext = false
 	go m.serve(nextSrv, nextListener, nextDone)
-	_ = shutdownPrevious(oldSrv, oldListener, oldDone)
+	if err := shutdownPreviousServer(oldSrv, oldListener, oldDone); err != nil {
+		return fmt.Errorf("%w：%v", ErrPreviousShutdown, err)
+	}
 	return nil
 }
 

@@ -216,17 +216,25 @@ func (s *Service) UpdateConfig(patch ConfigPatchDTO) (StatusDTO, error) {
 			s.lastErr = err.Error()
 			return s.statusLocked(), err
 		}
+		warning := ""
 		if err := s.manager.RestartWithSnapshot(savedSnapshot, nil); err != nil {
-			if rollbackErr := s.restoreConfigLocked(previousConfig); rollbackErr != nil {
-				s.lastErr = fmt.Sprintf("%s; 回滚配置失败: %s", err.Error(), rollbackErr.Error())
+			if !errors.Is(err, server.ErrPreviousShutdown) {
+				if rollbackErr := s.restoreConfigLocked(previousConfig); rollbackErr != nil {
+					combined := fmt.Errorf("%w; 回滚配置失败: %v", err, rollbackErr)
+					s.lastErr = combined.Error()
+					s.pendingPort = nil
+					s.portRestartRequired = true
+					return s.statusLocked(), combined
+				}
 				s.pendingPort = nil
 				s.portRestartRequired = true
+				s.lastErr = err.Error()
 				return s.statusLocked(), err
 			}
-			s.pendingPort = nil
-			s.portRestartRequired = true
-			s.lastErr = err.Error()
-			return s.statusLocked(), err
+			// The new listener already serves traffic. Rolling the saved port
+			// back would point the panel at a port nobody listens on, so keep the
+			// switch and report the leftover problem as a warning.
+			warning = err.Error()
 		}
 		if err := s.manager.ApplyRuntime(runtimePatchFromSnapshot(active, savedSnapshot)); err != nil {
 			s.lastErr = err.Error()
@@ -234,7 +242,7 @@ func (s *Service) UpdateConfig(patch ConfigPatchDTO) (StatusDTO, error) {
 		}
 		s.pendingPort = nil
 		s.portRestartRequired = false
-		s.lastErr = ""
+		s.lastErr = warning
 		if patch.RootPath != nil {
 			s.rememberRootLocked(savedSnapshot.RootPath)
 		}

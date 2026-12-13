@@ -19,11 +19,16 @@ import (
 )
 
 func main() {
-	if updater.IsHelperInvocation(os.Args[1:]) {
-		if err := updater.RunHelperFromArgs(os.Args[1:]); err != nil {
+	os.Exit(run(os.Args))
+}
+
+// run keeps every failure visible to shells: only a clean shutdown returns 0.
+func run(args []string) int {
+	if updater.IsHelperInvocation(args[1:]) {
+		if err := updater.RunHelperFromArgs(args[1:]); err != nil {
 			log.Fatal(err)
 		}
-		return
+		return 0
 	}
 
 	var err error
@@ -35,35 +40,35 @@ func main() {
 
 	configPath, err := config.DefaultPath()
 	if err != nil {
-		return
+		return 1
 	}
 	store := config.NewStore(configPath)
 	cfg, err := store.Load()
 	if err != nil {
-		return
+		return 1
 	}
 	runtimeState := runtime.New(runtime.SnapshotFromConfig(app.RuntimeConfig(cfg), runtime.NewProcess()))
 
-	if err = CLI(store, runtimeState).Run(os.Args); err != nil {
-		return
+	if err = CLI(store, runtimeState).Run(args); err != nil {
+		return 1
 	}
 
 	snapshot := runtimeState.Snapshot()
 	if err = store.ValidateSecureConfigFor(snapshot.IsSecure); err != nil {
-		return
+		return 1
 	}
 
 	if err = validation.ValidatePort(snapshot.Port); err != nil {
-		return
+		return 1
 	}
 	if err = validation.ValidatePath(snapshot.RootPath); err != nil {
-		return
+		return 1
 	}
 
 	logger := accesslog.New(accesslog.DefaultPath())
 	manager := server.NewManagerWithDependencies(server.Dependencies{Runtime: runtimeState, AccessLog: logger})
 	if err = manager.Start(); err != nil {
-		return
+		return 1
 	}
 	printInfo(snapshot)
 
@@ -73,12 +78,16 @@ func main() {
 
 	select {
 	case <-q:
-		if stopErr := manager.Stop(); stopErr != nil {
-			log.Println(color.RedString(stopErr.Error()))
+		if err = manager.Stop(); err != nil {
+			return 1
 		}
 		fmt.Println(color.GreenString("\nbye~"))
+		return 0
 	case err = <-manager.Done():
-		return
+		if err != nil {
+			return 1
+		}
+		return 0
 	}
 }
 

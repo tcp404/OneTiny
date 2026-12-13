@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"log"
 	"strings"
@@ -14,6 +15,26 @@ import (
 	"github.com/urfave/cli/v2"
 	"path/filepath"
 )
+
+func TestCLIUsageErrorsExitWithCodeTwo(t *testing.T) {
+	store := config.NewStore(filepath.Join(t.TempDir(), "config.yml"))
+	cfg, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := runtime.New(runtime.SnapshotFromConfig(app.RuntimeConfig(cfg), runtime.Process{Output: &bytes.Buffer{}}))
+	cliApp := CLI(store, rt)
+	ctx := cli.NewContext(cliApp, flag.NewFlagSet("root", flag.ContinueOnError), nil)
+
+	err = cliApp.OnUsageError(ctx, errors.New("flag provided but not defined: -nope"), false)
+	var exitCoder cli.ExitCoder
+	if !errors.As(err, &exitCoder) {
+		t.Fatalf("OnUsageError error = %v, want an exit coder", err)
+	}
+	if code := exitCoder.ExitCode(); code != 2 {
+		t.Fatalf("usage error exit code = %d, want 2", code)
+	}
+}
 
 func TestCLIPortOverrideDoesNotPersist(t *testing.T) {
 	store := config.NewStore(filepath.Join(t.TempDir(), "config.yml"))

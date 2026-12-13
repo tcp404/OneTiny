@@ -42,17 +42,31 @@ func CLI(store *config.Store, runtimeState *runtime.Runtime) *cli.App {
 	defaults := runtimeState.Snapshot()
 	initCLI(defaults.Output)
 
+	// Unstamped development builds still need a working --version flag.
+	appVersion := version.Version
+	if appVersion == "" {
+		appVersion = "dev"
+	}
+
 	return &cli.App{
-		Name:            "OneTiny",
-		Usage:           "一个用于局域网内共享文件的FTP程序",
-		UsageText:       "onetiny [GLOBAL OPTIONS] COMMAND [COMMAND OPTIONS] [参数...]",
-		Version:         version.Version,
-		Flags:           newGlobalFlag(defaults),
-		Authors:         []*cli.Author{{Name: "Boii", Email: "i@tcp404.com"}},
-		Commands:        []*cli.Command{updateCmd(), configCmd(store, defaults), secureCmd(store)},
-		CommandNotFound: func(c *cli.Context, s string) { cli.ShowAppHelpAndExit(c, 10) },
-		Writer:          defaults.Output,
-		ErrWriter:       defaults.Output,
+		Name:      "OneTiny",
+		Usage:     "一个用于局域网内共享文件的FTP程序",
+		UsageText: "onetiny [GLOBAL OPTIONS] COMMAND [COMMAND OPTIONS] [参数...]",
+		Version:   appVersion,
+		Flags:     newGlobalFlag(defaults),
+		Authors:   []*cli.Author{{Name: "Boii", Email: "i@tcp404.com"}},
+		Commands:  []*cli.Command{updateCmd(), configCmd(store, defaults), secureCmd(store)},
+		CommandNotFound: func(c *cli.Context, s string) {
+			fmt.Fprintf(defaults.Output, "未知命令：%s\n\n", s)
+			_ = cli.ShowAppHelp(c)
+			os.Exit(2)
+		},
+		OnUsageError: func(c *cli.Context, err error, isSubcommand bool) error {
+			fmt.Fprintf(defaults.Output, "参数不正确：%v\n输入 onetiny --help 查看可用参数。\n", err)
+			return cli.Exit("", 2)
+		},
+		Writer:    defaults.Output,
+		ErrWriter: defaults.Output,
 		After: func(c *cli.Context) error {
 			return afterRootAction(runtimeState)
 		},

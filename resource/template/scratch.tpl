@@ -471,7 +471,16 @@
                             throw new Error(payload.error || "添加失败");
                         });
                     }
-                    window.location.reload();
+                    return response.json().then(function (payload) {
+                        // A 2xx alone is not proof of success; the server must
+                        // hand back the new item id before the list is refreshed.
+                        if (!payload || !payload.id) {
+                            throw new Error("添加失败，请重试");
+                        }
+                        window.location.reload();
+                    }, function () {
+                        throw new Error("添加失败，请重试");
+                    });
                 });
             }
 

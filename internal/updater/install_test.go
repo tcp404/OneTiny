@@ -217,6 +217,68 @@ func TestApplyInstallCanRetryAfterRollback(t *testing.T) {
 	assertPathMissing(t, backup)
 }
 
+func TestApplyInstallRestoresAbandonedBackupBeforeReplacing(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "onetiny-cli")
+	replacement := filepath.Join(dir, "onetiny-cli-new")
+	backup := target + ".bak"
+	writeTestFile(t, backup, "old")
+	writeTestFile(t, replacement, "new")
+
+	if err := ApplyInstall(InstallPlan{
+		TargetPath:      target,
+		ReplacementPath: replacement,
+		BackupPath:      backup,
+	}); err != nil {
+		t.Fatalf("ApplyInstall returned error: %v", err)
+	}
+	if got := readTestFile(t, target); got != "new" {
+		t.Fatalf("target content = %q, want new", got)
+	}
+	assertPathMissing(t, backup)
+}
+
+func TestApplyInstallFailsWhenTargetAndBackupAreMissing(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "onetiny-cli")
+	replacement := filepath.Join(dir, "onetiny-cli-new")
+	writeTestFile(t, replacement, "new")
+
+	err := ApplyInstall(InstallPlan{
+		TargetPath:      target,
+		ReplacementPath: replacement,
+		BackupPath:      target + ".bak",
+	})
+	if err == nil {
+		t.Fatal("ApplyInstall returned nil error, want missing target error")
+	}
+	assertPathMissing(t, target)
+}
+
+func TestApplyInstallKeepsBackupWhenRestoreFails(t *testing.T) {
+	originalOps := installOps
+	ops := &restoreFailureInstallOps{backupExists: true}
+	installOps = ops
+	t.Cleanup(func() {
+		installOps = originalOps
+	})
+
+	err := ApplyInstall(InstallPlan{
+		TargetPath:      "target",
+		ReplacementPath: "replacement",
+		BackupPath:      "backup",
+	})
+	if !errors.Is(err, ErrInstallRollbackFailed) {
+		t.Fatalf("ApplyInstall error = %v, want %v", err, ErrInstallRollbackFailed)
+	}
+	if ops.removeBackupCalls != 0 {
+		t.Fatalf("backup RemoveAll calls = %d, want 0", ops.removeBackupCalls)
+	}
+	if !ops.backupExists {
+		t.Fatal("backup was removed after restore failure")
+	}
+}
+
 func TestRunHelperStopsRetryAfterRollbackFailurePreservesBackup(t *testing.T) {
 	originalOps := installOps
 	originalRetryTimeout := helperApplyRetryTimeout
@@ -447,6 +509,37 @@ type backupCleanupFailureInstallOps struct {
 	cleanupAttempts int
 }
 
+type restoreFailureInstallOps struct {
+	targetExists      bool
+	backupExists      bool
+	removeBackupCalls int
+}
+
+func (ops *restoreFailureInstallOps) RemoveAll(path string) error {
+	ops.removeBackupCalls++
+	ops.backupExists = false
+	return nil
+}
+
+func (ops *restoreFailureInstallOps) Rename(oldPath, newPath string) error {
+	return errors.New("restore failed")
+}
+
+func (ops *restoreFailureInstallOps) Exists(path string) (bool, error) {
+	switch path {
+	case "target":
+		return ops.targetExists, nil
+	case "backup":
+		return ops.backupExists, nil
+	default:
+		return false, nil
+	}
+}
+
+func (ops *backupCleanupFailureInstallOps) Exists(path string) (bool, error) {
+	return path == "target", nil
+}
+
 func (ops *backupCleanupFailureInstallOps) RemoveAll(path string) error {
 	if path == "backup" {
 		ops.cleanupAttempts++
@@ -475,6 +568,17 @@ func (ops *rollbackFailureInstallOps) RemoveAll(path string) error {
 		ops.backupExists = false
 	}
 	return nil
+}
+
+func (ops *rollbackFailureInstallOps) Exists(path string) (bool, error) {
+	switch path {
+	case "target":
+		return ops.targetExists, nil
+	case "backup":
+		return ops.backupExists, nil
+	default:
+		return false, nil
+	}
 }
 
 func (ops *rollbackFailureInstallOps) Rename(oldPath, newPath string) error {

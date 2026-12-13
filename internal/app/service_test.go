@@ -4,6 +4,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/tcp404/OneTiny/internal/config"
@@ -49,6 +50,74 @@ account:
 		Manager:     server.NewManager(rt),
 	})
 	return svc, store, rt
+}
+
+func TestRecentShareRoots(t *testing.T) {
+	svc, store, rt := newTestService(t)
+	roots := make([]string, 6)
+	for i := range roots {
+		roots[i] = t.TempDir()
+	}
+	port := freeTCPPort(t)
+	st, err := svc.UpdateConfig(ConfigPatchDTO{RootPath: &roots[0], Port: &port})
+	if err != nil || len(st.RecentRoots) != 0 {
+		t.Fatalf("stopped selection: %v %v", st.RecentRoots, err)
+	}
+	st, err = svc.StartSharing()
+	if err != nil || !slices.Equal(st.RecentRoots, roots[:1]) {
+		t.Fatalf("start: %v %v", st.RecentRoots, err)
+	}
+	t.Cleanup(func() { _, _ = svc.StopSharing() })
+	for _, path := range append(slices.Clone(roots[1:]), roots[2]) {
+		if _, err := svc.UpdateConfig(ConfigPatchDTO{RootPath: &path}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{roots[2], roots[5], roots[4], roots[3], roots[1]}
+	for _, bad := range []string{filepath.Join(t.TempDir(), "missing"), store.Path()} {
+		st, err = svc.UpdateConfig(ConfigPatchDTO{RootPath: &bad})
+		if err == nil || !st.Running || rt.Snapshot().RootPath != roots[2] || store.Current().RootPath != roots[2] || !slices.Equal(st.RecentRoots, want) {
+			t.Fatalf("invalid root changed state: %+v, %v", st, err)
+		}
+	}
+	fresh := config.NewStore(store.Path())
+	cfg, err := fresh.Load()
+	if err != nil || !slices.Equal(cfg.RecentRoots, want) {
+		t.Fatalf("reload: %v %v", cfg.RecentRoots, err)
+	}
+	cfg.RecentRoots[0] = "mutated"
+	if fresh.Current().RecentRoots[0] != roots[2] {
+		t.Fatal("mutable history alias")
+	}
+	st, err = svc.ForgetRecentRoot(roots[2])
+	if err != nil || !slices.Equal(st.RecentRoots, want[1:]) || !st.Running || st.Config.RootPath != roots[2] {
+		t.Fatal("forget active entry", st, err)
+	}
+	st, err = svc.ForgetRecentRoot("")
+	if err != nil || len(st.RecentRoots) != 0 || st.Config.RootPath != roots[2] || !st.Running {
+		t.Fatal("clear changed share", st, err)
+	}
+	cfg, err = fresh.Load()
+	if err != nil || len(cfg.RecentRoots) != 0 {
+		t.Fatal("clear not persisted", cfg, err)
+	}
+}
+
+func TestFailedStartDoesNotRememberRoot(t *testing.T) {
+	svc, _, _ := newTestService(t)
+	listener, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	port := listener.Addr().(*net.TCPAddr).Port
+	if _, err := svc.UpdateConfig(ConfigPatchDTO{Port: &port}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := svc.StartSharing()
+	if err == nil || st.Running || len(st.RecentRoots) != 0 {
+		t.Fatal("failed start changed history", st, err)
+	}
 }
 
 func TestRunningPortChangeWaitsForConfirmation(t *testing.T) {

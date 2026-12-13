@@ -33,21 +33,56 @@ func TestNativePanelSharesAndNavigates(t *testing.T) {
 		t.Fatal("clipboard does not contain address")
 	}
 	click("停止共享")
-	click("安全")
-	click("登录保护")
+	click("访问权限")
+	click("切换登录保护")
 	if !p.editing || p.status.Config.IsSecure {
 		t.Fatal("protection must wait for credentials")
 	}
 	click("取消")
-	click("访问日志")
+	click("访问记录")
 	if !tt.HasText("暂无匹配的访问日志") {
 		t.Fatal(tt.Texts())
 	}
-	click("关于")
+	click("关于 OneTiny")
 	if !tt.HasText("检查更新") {
 		t.Fatal(tt.Texts())
 	}
 }
+func TestSingleDirectoryPicker(t *testing.T) {
+	p, tt := testPanel(t)
+	d := p.service.dialogs.(*recordingDialogs)
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := p.status.Config.RootPath
+	click("更换目录")
+	if d.folderCalls != 0 || !tt.HasText("最近共享") {
+		t.Fatal(tt.Texts())
+	}
+	click("选择其他文件夹")
+	if !p.folders || d.folderCalls != 1 || p.status.Config.RootPath != old {
+		t.Fatal("cancel changed directory")
+	}
+	d.directory = t.TempDir()
+	click("选择其他文件夹")
+	if p.folders || p.status.Config.RootPath != d.directory || len(p.status.RecentRoots) != 0 {
+		t.Fatal("failed stopped selection")
+	}
+	click("启动共享")
+	click("更换目录")
+	first := d.directory
+	d.directory = t.TempDir()
+	click("选择其他文件夹")
+	click("更换目录")
+	click(first)
+	if d.folderCalls != 3 || p.folders || p.status.Config.RootPath != first || p.status.RecentRoots[0] != first {
+		t.Fatal("history should switch directly", p.status)
+	}
+}
+
 func TestRunningPortRequiresConfirmation(t *testing.T) {
 	p, tt := testPanel(t)
 	if err := tt.Click("启动共享"); err != nil {

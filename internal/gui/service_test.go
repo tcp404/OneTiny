@@ -219,11 +219,14 @@ func guiAvailableUpdateCheck() updater.CheckResult {
 }
 
 type recordingDialogs struct {
-	openedURLs []string
+	openedURLs  []string
+	directory   string
+	folderCalls int
 }
 
 func (d *recordingDialogs) ChooseDirectory(string) (string, error) {
-	return "", nil
+	d.folderCalls++
+	return d.directory, nil
 }
 
 func (d *recordingDialogs) ChooseExportPath() (string, error) {

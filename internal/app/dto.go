@@ -24,6 +24,7 @@ type ConfigDTO struct {
 }
 
 type StatusDTO struct {
+	RecentRoots         []string  `json:"-"` // Only for the local desktop picker.
 	Running             bool      `json:"running"`
 	StateLabel          string    `json:"stateLabel"`
 	Address             string    `json:"address"`

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -12,6 +13,7 @@ import (
 )
 
 type Config struct {
+	RecentRoots        []string
 	RootPath           string
 	MaxLevel           uint8
 	Port               int
@@ -27,6 +29,7 @@ type Config struct {
 }
 
 type ConfigPatch struct {
+	RecentRoots        *[]string
 	RootPath           *string
 	MaxLevel           *uint8
 	Port               *int
@@ -40,6 +43,7 @@ type Store struct {
 	path      string
 	v         *viper.Viper
 	current   Config
+	loaded    bool
 	writeFile func(path string, data []byte) error
 }
 
@@ -75,7 +79,9 @@ func (s *Store) Path() string {
 }
 
 func (s *Store) Current() Config {
-	return s.current
+	cfg := s.current
+	cfg.RecentRoots = slices.Clone(cfg.RecentRoots)
+	return cfg
 }
 
 func (s *Store) Load() (Config, error) {
@@ -99,14 +105,17 @@ func (s *Store) Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	s.current = cfg
-	return cfg, nil
+	s.current, s.loaded = cfg, true
+	return s.Current(), nil
 }
 
 func (s *Store) Patch(patch ConfigPatch) (Config, error) {
 	cfg, err := s.ensureCurrent()
 	if err != nil {
 		return Config{}, err
+	}
+	if patch.RecentRoots != nil {
+		cfg.RecentRoots = recentRoots(*patch.RecentRoots)
 	}
 	if patch.RootPath != nil {
 		cfg.RootPath = *patch.RootPath
@@ -142,8 +151,8 @@ func (s *Store) Patch(patch ConfigPatch) (Config, error) {
 }
 
 func (s *Store) ensureCurrent() (Config, error) {
-	if s.current != (Config{}) {
-		return s.current, nil
+	if s.loaded {
+		return s.Current(), nil
 	}
 	return s.Load()
 }
@@ -162,6 +171,7 @@ func (s *Store) ensureFile() error {
 
 func (s *Store) configFromViper() (Config, error) {
 	cfg := Config{
+		RecentRoots:     recentRoots(s.v.GetStringSlice("gui.recent_roots")),
 		RootPath:        s.v.GetString("server.road"),
 		MaxLevel:        uint8(s.v.GetInt("server.max_level")),
 		Port:            s.v.GetInt("server.port"),
@@ -218,8 +228,28 @@ func defaultConfig() Config {
 	}
 }
 
+// recentRoots keeps lexical absolute paths without touching unmounted or offline volumes.
+func recentRoots(paths []string) []string {
+	var roots []string
+	for _, path := range paths {
+		if !filepath.IsAbs(path) {
+			continue
+		}
+		path = filepath.Clean(path)
+		if slices.ContainsFunc(roots, func(other string) bool { rel, err := filepath.Rel(other, path); return err == nil && rel == "." }) {
+			continue
+		}
+		roots = append(roots, path)
+		if len(roots) == 5 {
+			break
+		}
+	}
+	return roots
+}
+
 func configSettings(cfg Config) map[string]any {
 	return map[string]any{
+		"gui": map[string]any{"recent_roots": cfg.RecentRoots},
 		"server": map[string]any{
 			"road":         cfg.RootPath,
 			"port":         cfg.Port,

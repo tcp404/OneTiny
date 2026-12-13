@@ -78,6 +78,10 @@ func (s *Service) InstallUpdate() (app.UpdateInstallDTO, error) {
 	return result, nil
 }
 
+func (s *Service) forgetRecentRoot(path string) (app.StatusDTO, error) {
+	return s.service.ForgetRecentRoot(path)
+}
+
 func (s *Service) ChooseDirectory(current string) (string, error) {
 	if s.dialogs == nil {
 		return "", nil

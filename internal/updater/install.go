@@ -32,6 +32,7 @@ var (
 type installFileOps interface {
 	RemoveAll(path string) error
 	Rename(oldPath, newPath string) error
+	Exists(path string) (bool, error)
 }
 
 type osInstallFileOps struct{}
@@ -42,6 +43,17 @@ func (osInstallFileOps) RemoveAll(path string) error {
 
 func (osInstallFileOps) Rename(oldPath, newPath string) error {
 	return os.Rename(oldPath, newPath)
+}
+
+func (osInstallFileOps) Exists(path string) (bool, error) {
+	_, err := os.Stat(path)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return false, err
 }
 
 type InstallOptions struct {
@@ -227,6 +239,12 @@ func ApplyInstall(plan InstallPlan) error {
 	}
 	defer cleanupPrepared()
 
+	// A previous install may have stopped after moving the target aside. The
+	// backup is then the only copy of the current program: restore it before
+	// deleting anything, otherwise this install destroys the last good copy.
+	if err := restoreAbandonedBackup(plan); err != nil {
+		return err
+	}
 	if err := installOps.RemoveAll(plan.BackupPath); err != nil {
 		return fmt.Errorf("remove previous backup: %w", err)
 	}
@@ -242,6 +260,29 @@ func ApplyInstall(plan InstallPlan) error {
 	_ = installOps.RemoveAll(plan.BackupPath)
 	if preparedReplacement != filepath.Clean(plan.ReplacementPath) {
 		_ = installOps.RemoveAll(plan.ReplacementPath)
+	}
+	return nil
+}
+
+// restoreAbandonedBackup puts the current program back in place when an earlier
+// install left the target missing but its backup intact.
+func restoreAbandonedBackup(plan InstallPlan) error {
+	targetExists, err := installOps.Exists(plan.TargetPath)
+	if err != nil {
+		return fmt.Errorf("inspect install target: %w", err)
+	}
+	if targetExists {
+		return nil
+	}
+	backupExists, err := installOps.Exists(plan.BackupPath)
+	if err != nil {
+		return fmt.Errorf("inspect install backup: %w", err)
+	}
+	if !backupExists {
+		return fmt.Errorf("install target %q is missing and no backup is available", plan.TargetPath)
+	}
+	if err := installOps.Rename(plan.BackupPath, plan.TargetPath); err != nil {
+		return fmt.Errorf("%w: restore previous install from backup: %v", ErrInstallRollbackFailed, err)
 	}
 	return nil
 }

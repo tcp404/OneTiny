@@ -22,7 +22,17 @@ func CheckLogin(c *gin.Context) {
 		return
 	} else {
 		Report(c, accesslog.EventReject, accesslog.ResultReject)
-		c.Redirect(http.StatusTemporaryRedirect, "/login")
+		// Page loads can follow a redirect; scripts and resumable uploads must
+		// see the real status instead of a 200 login page.
+		async := c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead
+		if c.GetHeader("Upload-Token") != "" {
+			async = true
+		}
+		if async {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "登录状态已失效，请刷新页面重新登录"})
+		} else {
+			c.Redirect(http.StatusTemporaryRedirect, "/login")
+		}
 		c.Abort()
 		return
 	}

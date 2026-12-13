@@ -2,8 +2,10 @@ package file
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"mime"
 	"net/http"
 	"os"
@@ -13,7 +15,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/tcp404/OneTiny/internal/accesslog"
 	"github.com/tcp404/OneTiny/internal/kit/progress"
-	"github.com/tcp404/OneTiny/internal/server/handler"
 	"github.com/tcp404/OneTiny/internal/server/middleware"
 )
 
@@ -21,7 +22,15 @@ func serveRegularFile(c *gin.Context, abs, rel string, download bool, output io.
 	middleware.Report(c, accesslog.EventDownload, accesslog.ResultFailure)
 	src, err := os.Open(abs)
 	if err != nil {
-		handler.ErrorHandle(c, err.Error())
+		// The visitor gets a status, never the local path or permission detail.
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			c.Status(http.StatusNotFound)
+		case errors.Is(err, fs.ErrPermission):
+			c.Status(http.StatusForbidden)
+		default:
+			c.Status(http.StatusInternalServerError)
+		}
 		return
 	}
 	defer src.Close()

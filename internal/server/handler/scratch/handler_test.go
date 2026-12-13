@@ -3,6 +3,7 @@ package scratchhandler
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"html/template"
 	"mime/multipart"
 	"net/http"
@@ -361,6 +362,35 @@ func TestIndexRendersClipboardFallback(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, `document.execCommand("copy")`) {
 		t.Fatalf("index should render clipboard fallback for non-secure contexts")
+	}
+}
+
+func TestCreateRejectsUnparsableJSONWithSafeMessage(t *testing.T) {
+	store := newTestStore(t, scratch.Limits{MaxItems: 10, MaxItemBytes: 1024})
+	router := newTemplateRouter(t, store)
+
+	req := httptest.NewRequest(http.MethodPost, "/scratch/items", strings.NewReader(`{"kind":`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusBadRequest, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "unexpected end") || strings.Contains(body, "json:") {
+		t.Fatalf("response leaks parser detail: %q", body)
+	}
+	if !strings.Contains(body, "无法解析") {
+		t.Fatalf("response = %q, want a safe explanation", body)
+	}
+}
+
+func TestCreateStatusTreatsUnknownStorageFailureAsServerError(t *testing.T) {
+	if got := createStatus(errors.New("disk full")); got != http.StatusInternalServerError {
+		t.Fatalf("createStatus = %d, want %d", got, http.StatusInternalServerError)
 	}
 }
 

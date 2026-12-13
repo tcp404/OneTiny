@@ -461,6 +461,9 @@
                     headers: { "Accept": "application/json" },
                     body: formData
                 }).then(function (response) {
+                    if (response.status === 401) {
+                        throw new Error("登录状态已失效，请刷新页面重新登录");
+                    }
                     if (!response.ok) {
                         return response.json().catch(function () {
                             return {};

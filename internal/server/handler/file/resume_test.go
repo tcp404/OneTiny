@@ -76,7 +76,7 @@ func TestResumableUpload(t *testing.T) {
 	request("PATCH", api, id, "3", []byte("def"), 403)
 	on := true
 	rt.Update(runtime.Patch{IsAllowUpload: &on, IsSecure: &on})
-	request("HEAD", api, id, "", nil, 307)
+	request("HEAD", api, id, "", nil, 401)
 	rt.Update(runtime.Patch{IsSecure: &off})
 	other := t.TempDir()
 	rt.Update(runtime.Patch{RootPath: &other})

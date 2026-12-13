@@ -54,6 +54,10 @@ type panel struct {
 	event      string
 	since      string
 	until      string
+	sinceOpen  bool
+	untilOpen  bool
+	sinceDraft time.Time
+	untilDraft time.Time
 	logResults app.LogPage
 	logFilter  app.LogFilterDTO
 	logStarts  []*accesslog.Cursor

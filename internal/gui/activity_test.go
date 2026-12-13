@@ -82,3 +82,25 @@ func TestSettingsModalSavesConfig(t *testing.T) {
 		t.Fatalf("settings not saved: %+v", p.status.Config)
 	}
 }
+
+func TestTimePickerOpensAndCommits(t *testing.T) {
+	p, tt := testPanel(t)
+	if err := tt.Click("访问记录"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("选择时间"); err != nil {
+		t.Fatal(err)
+	}
+	if !p.sinceOpen {
+		t.Fatal("time picker did not open")
+	}
+	if err := tt.Click("完成"); err != nil {
+		t.Fatal(err)
+	}
+	if p.sinceOpen || p.since == "" {
+		t.Fatalf("time picker did not commit: %q open=%v", p.since, p.sinceOpen)
+	}
+	if _, err := time.ParseInLocation("2006-01-02 15:04", p.since, time.Local); err != nil {
+		t.Fatalf("committed time %q: %v", p.since, err)
+	}
+}

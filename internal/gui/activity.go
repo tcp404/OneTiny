@@ -2,6 +2,7 @@ package gui
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/tcp404/OneTiny/internal/accesslog"
@@ -21,17 +22,55 @@ func (p *panel) logPage(c *ui.Context) {
 func (p *panel) filterCard(c *ui.Context) {
 	card(c, func() {
 		ui.Row(c).Gap(12).AlignItems(ui.End).Children(func() {
-			timeField(c, "开始时间", &p.since)
-			timeField(c, "结束时间", &p.until)
+			p.timePickerField(c, "开始时间", &p.since, &p.sinceOpen, &p.sinceDraft)
+			p.timePickerField(c, "结束时间", &p.until, &p.untilOpen, &p.untilDraft)
 			ui.PrimaryButton(c, "确定").Disabled(p.busy).OnClick(p.refreshLogs)
 		})
 	})
 }
 
-func timeField(c *ui.Context, label string, value *string) {
+func (p *panel) timePickerField(c *ui.Context, label string, value *string, open *bool, draft *time.Time) {
 	ui.Column(c).Gap(3).Children(func() {
 		ui.Text(c, label).FontSize(12).TextColor(colorMuted)
-		ui.TextInput(c, value).Placeholder("YYYY-MM-DD HH:MM").Width(180)
+		field := ui.ButtonBase(c).Height(38).Width(190).Padding(0, 10).Gap(8).Justify(ui.Start).
+			Background(colorSurface).Border(1, colorEdge).Radius(7).Cursor(ui.CursorPointer).Label(label).
+			Children(func() {
+				ui.Icon(c, iconCalendar).FontSize(15).TextColor(colorMuted)
+				shown, foreground := *value, colorInk
+				if shown == "" {
+					shown, foreground = "选择时间", colorMuted
+				}
+				ui.Text(c, shown).FontSize(13).TextColor(foreground)
+			})
+		field.OnClick(func() {
+			if !*open {
+				if t, err := time.ParseInLocation("2006-01-02 15:04", *value, time.Local); err == nil {
+					*draft = t
+				} else {
+					now := time.Now()
+					*draft = time.Date(now.Year(), now.Month(), now.Day(), now.Hour(), now.Minute(), 0, 0, time.Local)
+				}
+			}
+			*open = !*open
+		})
+		ui.Popover(c, field, open, func() {
+			ui.Column(c).Width(292).Padding(14).Gap(10).Children(func() {
+				ui.Text(c, label).FontSize(15).Bold()
+				ui.Calendar(c, draft)
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, "时间").FontSize(12).TextColor(colorMuted)
+					ui.TimeInput(c, draft).Label("时间")
+				})
+				ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
+					ui.Button(c, "清除").OnClick(func() { *value = ""; *open = false })
+					ui.Button(c, "取消").OnClick(func() { *open = false })
+					ui.PrimaryButton(c, "完成").OnClick(func() {
+						*value = draft.Format("2006-01-02 15:04")
+						*open = false
+					})
+				})
+			})
+		})
 	})
 }
 

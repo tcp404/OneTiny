@@ -41,11 +41,11 @@ func TestScratchRouteRequiresLoginWhenSecure(t *testing.T) {
 
 	router.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusTemporaryRedirect {
-		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusTemporaryRedirect, rec.Body.String())
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want %d; body=%s", rec.Code, http.StatusUnauthorized, rec.Body.String())
 	}
-	if location := rec.Header().Get("Location"); location != "/login" {
-		t.Fatalf("Location = %q, want /login", location)
+	if location := rec.Header().Get("Location"); location != "" {
+		t.Fatalf("Location = %q, want no redirect for async requests", location)
 	}
 	if got := len(store.List()); got != 0 {
 		t.Fatalf("scratch store item count = %d, want 0", got)

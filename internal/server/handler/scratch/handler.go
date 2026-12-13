@@ -16,6 +16,12 @@ const scratchTemplate = "scratch.tpl"
 const multipartOverheadBytes = 1 << 20
 const textPreviewBytes = 4096
 
+var (
+	errInvalidPayload  = errors.New("请求内容无法解析，请刷新页面后重试")
+	errImageUnreadable = errors.New("图片读取失败，请重新选择后重试")
+	errSaveUnavailable = errors.New("临时列表暂时无法保存，请稍后重试")
+)
+
 type handler struct {
 	store *scratch.Store
 }
@@ -54,7 +60,12 @@ func (h handler) create(c *gin.Context) {
 
 	item, err := h.store.Add(kind, mimeType, data)
 	if err != nil {
-		h.handleCreateError(c, createStatus(err), err.Error())
+		status := createStatus(err)
+		message := err.Error()
+		if status == http.StatusInternalServerError {
+			message = errSaveUnavailable.Error()
+		}
+		h.handleCreateError(c, status, message)
 		return
 	}
 
@@ -112,7 +123,7 @@ func (h handler) readJSONPayload(c *gin.Context) (scratch.Kind, string, []byte, 
 		if isMaxBytesError(err) {
 			return "", "", nil, http.StatusRequestEntityTooLarge, scratch.ErrItemTooLarge
 		}
-		return "", "", nil, http.StatusBadRequest, err
+		return "", "", nil, http.StatusBadRequest, errInvalidPayload
 	}
 	switch scratch.Kind(payload.Kind) {
 	case scratch.KindText:
@@ -146,7 +157,7 @@ func (h handler) prepareCreateRequest(c *gin.Context) (int, error) {
 			if isMaxBytesError(err) {
 				return http.StatusRequestEntityTooLarge, scratch.ErrItemTooLarge
 			}
-			return http.StatusBadRequest, err
+			return http.StatusBadRequest, errInvalidPayload
 		}
 	}
 
@@ -164,14 +175,14 @@ func (h handler) readImagePayload(c *gin.Context) (scratch.Kind, string, []byte,
 
 	opened, err := file.Open()
 	if err != nil {
-		return "", "", nil, http.StatusInternalServerError, err
+		return "", "", nil, http.StatusInternalServerError, errImageUnreadable
 	}
 	defer opened.Close()
 
 	limit := h.store.Limits().MaxItemBytes
 	data, err := io.ReadAll(io.LimitReader(opened, int64(limit)+1))
 	if err != nil {
-		return "", "", nil, http.StatusInternalServerError, err
+		return "", "", nil, http.StatusInternalServerError, errImageUnreadable
 	}
 	if limit > 0 && len(data) > limit {
 		return "", "", nil, http.StatusRequestEntityTooLarge, scratch.ErrItemTooLarge
@@ -269,6 +280,6 @@ func createStatus(err error) int {
 	case errors.Is(err, scratch.ErrEmptyContent), errors.Is(err, scratch.ErrUnsupportedType):
 		return http.StatusBadRequest
 	default:
-		return http.StatusBadRequest
+		return http.StatusInternalServerError
 	}
 }

@@ -33,7 +33,7 @@ func serveDirectoryArchive(c *gin.Context, abs, rel string, output io.Writer) {
 	middleware.Report(c, accesslog.EventDownload, accesslog.ResultFailure)
 	f, err := createDirectoryArchive(abs)
 	if err != nil {
-		handler.ErrorHandle(c, "压缩目录失败, "+err.Error())
+		handler.ErrorHandle(c, "压缩目录失败，请稍后重试")
 		return
 	}
 	defer closeArchive(f)

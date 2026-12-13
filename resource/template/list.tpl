@@ -1000,6 +1000,22 @@
                 }
             }
 
+            function uploadFailureText(xhr) {
+                var text = "";
+                try {
+                    text = String(xhr.responseText || "").trim();
+                } catch (error) {
+                    text = "";
+                }
+                if (text && text.length <= 120 && text.indexOf("<") === -1) {
+                    return text;
+                }
+                if (xhr.status === 413) {
+                    return "文件或请求超过服务器上限，请选择更小的文件。";
+                }
+                return "上传失败，请检查网络后重试。";
+            }
+
             function hideUploadProgress() {
                 if (uploadStatus) {
                     uploadStatus.textContent = "准备上传";
@@ -1133,7 +1149,11 @@
                             return;
                         }
                         setUploadBusy(false);
-                        setUploadProgress(0, "上传失败，请重试。", "error");
+                        if (xhr.status === 401) {
+                            setUploadProgress(0, "登录状态已失效，请刷新页面重新登录。", "error");
+                            return;
+                        }
+                        setUploadProgress(0, uploadFailureText(xhr), "error");
                     });
 
                     xhr.addEventListener("error", function () {

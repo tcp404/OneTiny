@@ -14,7 +14,7 @@
     async function request(url, method, headers, body) {
         const r = await fetch(url, {method, headers, body, credentials: 'same-origin', redirect: 'error', cache: 'no-store'});
         if (!r.ok) {
-            const message = ({403:'上传权限或共享目录已改变',409:'上传位置冲突或已有同名文件',413:'分块太大',422:'文件内容校验失败',503:'上传会话配额已满',507:'目标磁盘无法保存，请尝试普通上传'})[r.status];
+            const message = ({401:'登录状态已失效，请刷新页面重新登录',403:'上传权限或共享目录已改变',409:'上传位置冲突或已有同名文件',413:'分块太大',422:'文件内容校验失败',503:'上传会话配额已满',507:'目标磁盘无法保存，请尝试普通上传'})[r.status];
             const err = new Error(message || ('上传失败（HTTP ' + r.status + '）')); err.status = r.status; throw err;
         }
         return r;

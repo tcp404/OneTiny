@@ -128,7 +128,9 @@ func (p *panel) change(work func() (app.StatusDTO, error), saved bool) {
 			p.result(err, st.LastError)
 			if err == nil && saved {
 				p.resetFields()
-				p.notice = "设置已保存"
+				if p.notice == "" {
+					p.notice = "设置已保存"
+				}
 			}
 		}
 	})

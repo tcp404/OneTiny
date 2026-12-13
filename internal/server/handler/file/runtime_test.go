@@ -3,6 +3,7 @@ package file
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -34,7 +35,20 @@ func TestUploaderRejectsWhenUploadDisabled(t *testing.T) {
 	c.Set(runtime.ContextKey, runtime.Snapshot{RootPath: t.TempDir(), IsAllowUpload: false})
 
 	Uploader(c)
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+	}
+}
+
+func TestUploaderRejectsRequestWithoutFile(t *testing.T) {
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodPost, "/upload", strings.NewReader(""))
+	c.Request.Header.Set("Content-Type", "multipart/form-data; boundary=x")
+	c.Set(runtime.ContextKey, runtime.Snapshot{RootPath: t.TempDir(), IsAllowUpload: true})
+
+	Uploader(c)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
 }

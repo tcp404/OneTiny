@@ -11,32 +11,38 @@ import (
 // The panel follows the wireframe's雾蓝 palette: a paper background, white
 // surfaces, a deep navy hero and cobalt actions.
 var (
-	colorBG           = ui.Hex("#f2f4f8")
-	colorMist         = ui.Hex("#f5f7fb")
-	colorSurface      = ui.Hex("#ffffff")
-	colorInk          = ui.Hex("#1d293d")
-	colorMuted        = ui.Hex("#556478")
-	colorLine         = ui.Hex("#d6dee8")
-	colorEdge         = ui.Hex("#bcc8d7")
-	colorDeep         = ui.Hex("#203451")
-	colorAction       = ui.Hex("#315ac7")
-	colorActionHover  = ui.Hex("#2447a5")
-	colorSoft         = ui.Hex("#eaf1ff")
-	colorSelected     = ui.Hex("#dce8ff")
-	colorOnDark       = ui.Hex("#c1d1e6")
-	colorHairline     = ui.Hex("#61738c")
-	colorSuccess      = ui.Hex("#246449")
-	colorSuccessBG    = ui.Hex("#e5f3e9")
-	colorDanger       = ui.Hex("#9f382f")
-	colorDangerBG     = ui.Hex("#fbece9")
-	colorWarning      = ui.Hex("#825208")
-	colorWarningBG    = ui.Hex("#fff6e3")
-	colorOffBG        = ui.Hex("#eceff3")
-	colorPowerOn      = ui.Hex("#2f7d5a")
-	colorPowerOnRing  = ui.Hex("#57a37e")
-	colorPowerOff     = ui.Hex("#b4453a")
-	colorPowerOffRing = ui.Hex("#d06f63")
-	colorDeepSoft     = ui.Hex("#eaf1ff")
+	colorBG            = ui.Hex("#f2f4f8")
+	colorMist          = ui.Hex("#f5f7fb")
+	colorSurface       = ui.Hex("#ffffff")
+	colorInk           = ui.Hex("#1d293d")
+	colorMuted         = ui.Hex("#556478")
+	colorLine          = ui.Hex("#d6dee8")
+	colorEdge          = ui.Hex("#bcc8d7")
+	colorDeep          = ui.Hex("#203451")
+	colorAction        = ui.Hex("#315ac7")
+	colorActionHover   = ui.Hex("#2447a5")
+	colorSoft          = ui.Hex("#eaf1ff")
+	colorSelected      = ui.Hex("#dce8ff")
+	colorOnDark        = ui.Hex("#c1d1e6")
+	colorHairline      = ui.Hex("#61738c")
+	colorSuccess       = ui.Hex("#246449")
+	colorSuccessBG     = ui.Hex("#e5f3e9")
+	colorDanger        = ui.Hex("#9f382f")
+	colorDangerBG      = ui.Hex("#fbece9")
+	colorWarning       = ui.Hex("#825208")
+	colorWarningBG     = ui.Hex("#fff6e3")
+	colorOffBG         = ui.Hex("#eceff3")
+	colorPowerOn       = ui.Hex("#315ac7")
+	colorPowerOnInner  = ui.Hex("#6d8ee8")
+	colorPowerOnWash   = ui.RGBA(49, 90, 199, 0.13)
+	colorPowerOnOuter  = ui.RGBA(138, 166, 246, 0.5)
+	colorPowerOnGlow   = ui.RGBA(49, 90, 199, 0.5)
+	colorPowerOff      = ui.Hex("#4d5c72")
+	colorPowerOffInner = ui.Hex("#7b8a9e")
+	colorPowerOffWash  = ui.RGBA(77, 92, 114, 0.1)
+	colorPowerOffOuter = ui.RGBA(138, 155, 179, 0.34)
+	colorPowerOffIcon  = ui.Hex("#dbe3ef")
+	colorDeepSoft      = ui.Hex("#eaf1ff")
 )
 
 func panelTheme() *ui.Theme {
@@ -85,7 +91,7 @@ func textLink(c *ui.Context, label string, icon *ui.SVG) ui.Element {
 }
 
 func statusBadge(c *ui.Context, running bool) ui.Element {
-	label, background, foreground := "共享中", colorSuccessBG, colorSuccess
+	label, background, foreground := "共享中", colorSoft, colorAction
 	if !running {
 		label, background, foreground = "已停止", colorOffBG, colorMuted
 	}

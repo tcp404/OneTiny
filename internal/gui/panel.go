@@ -60,6 +60,7 @@ type panel struct {
 	logIndex   int
 	logOpen    int
 	navHover   string
+	powerDown  bool
 	recent     []app.LogEntryDTO
 }
 
@@ -286,13 +287,34 @@ func (p *panel) hero(c *ui.Context) {
 
 func (p *panel) powerButton(c *ui.Context) {
 	running := p.status.Running
-	background, ring, label := colorPowerOn, colorPowerOnRing, "停止共享"
+	fill, inner, icon := colorPowerOn, colorPowerOnInner, ui.Hex("#f4f8ff")
+	wash, outer, glow := colorPowerOnWash, colorPowerOnOuter, colorPowerOnGlow
 	if !running {
-		background, ring, label = colorPowerOff, colorPowerOffRing, "启动共享"
+		fill, inner, icon = colorPowerOff, colorPowerOffInner, colorPowerOffIcon
+		wash, outer, glow = colorPowerOffWash, colorPowerOffOuter, ui.Transparent
 	}
-	button := ui.ButtonBase(c).Width(104).Height(104).Radius(52).Background(background).Border(3, ring).Shadow(0, 8, 22, 0, ui.RGBA(0, 0, 0, 0.28)).Disabled(p.busy).Cursor(ui.CursorPointer).Label(label).Tooltip(label).Children(func() {
-		ui.Icon(c, iconPower).FontSize(40).TextColor(ui.Hex("#f4f8ff"))
-	})
+	if p.powerDown {
+		fill = fill.Mix(ui.Hex("#ffffff"), 0.12)
+	}
+	target := float32(1)
+	if p.powerDown {
+		target = 0.955
+	}
+	label := ternary(running, "停止共享", "启动共享")
+	button := ui.ButtonBase(c).Key("power").Width(112).Height(112).Radius(56).
+		Background(wash).Border(1, outer).Shadow(0, 0, 28, 4, glow).
+		Transition(ui.ElementTransition{Duration: 180 * time.Millisecond, Colors: true, Shadows: true}).
+		Disabled(p.busy).Cursor(ui.CursorPointer).Label(label).Tooltip(label).
+		Children(func() {
+			ui.Box(c).Key("power-face").Width(92).Height(92).Radius(46).Background(fill).Border(1, inner).
+				Transition(ui.ElementTransition{Duration: 180 * time.Millisecond, Colors: true}).
+				AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+				ui.Icon(c, iconPower).FontSize(38).TextColor(icon)
+			})
+		})
+	scale := button.Animate("power-scale", target, 120*time.Millisecond)
+	button.Scale(scale, scale)
+	p.powerDown = button.Pressed()
 	button.OnClick(func() {
 		if running {
 			p.change(p.service.StopSharing, false)

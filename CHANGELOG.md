@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.14.1](https://github.com/tcp404/OneTiny/compare/v0.14.0...v0.14.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **cli:** return non-zero exit codes on failure ([#47](https://github.com/tcp404/OneTiny/issues/47)) ([3f7acd5](https://github.com/tcp404/OneTiny/commit/3f7acd55f8fdb725fab68cd68ee2b62234e374d9))
+* **http:** return actionable errors without leaking internals ([#48](https://github.com/tcp404/OneTiny/issues/48)) ([57ac922](https://github.com/tcp404/OneTiny/commit/57ac922785d4210749d5bd29121285220cea0eb2))
+* **updater:** restore abandoned backup before installing ([#46](https://github.com/tcp404/OneTiny/issues/46)) ([389da21](https://github.com/tcp404/OneTiny/commit/389da218f8a44f242be9e754f22b96f34f43630d))
+* **upload:** publish uploads atomically and report real failures ([#45](https://github.com/tcp404/OneTiny/issues/45)) ([9d713db](https://github.com/tcp404/OneTiny/commit/9d713db53d6bab406b2227fd1c01903cb795d88b))
+* **upload:** retire resumable sessions that cannot finish ([#49](https://github.com/tcp404/OneTiny/issues/49)) ([1a4c2fb](https://github.com/tcp404/OneTiny/commit/1a4c2fbcee7409dc21e2f8daa9c9803737b36a73))
+
 ## [0.14.0](https://github.com/tcp404/OneTiny/compare/v0.13.0...v0.14.0) (2026-12-13)
 
 

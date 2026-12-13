@@ -46,6 +46,7 @@ type partialUpload struct {
 	sum        hash.Hash
 	expires    time.Time
 	done       bool
+	retired    bool
 }
 type uploads struct {
 	mu       sync.Mutex
@@ -78,28 +79,58 @@ func RegisterUploads(life context.Context, g *gin.RouterGroup, rt *runtime.Runti
 }
 func (u *uploads) sweep(now time.Time, all bool) {
 	u.mu.Lock()
-	defer u.mu.Unlock()
 	if all {
 		u.closed = true
 	}
+	ids := make([]string, 0, len(u.byID))
 	for id, s := range u.byID {
-		if !all && !s.mu.TryLock() {
+		if all || !now.Before(s.expires) {
+			ids = append(ids, id)
+		}
+	}
+	u.mu.Unlock()
+
+	for _, id := range ids {
+		u.mu.Lock()
+		s := u.byID[id]
+		u.mu.Unlock()
+		if s == nil {
 			continue
 		}
-		if all {
-			s.mu.Lock()
+		s.mu.Lock()
+		if !all && now.Before(s.expires) {
+			// A request refreshed the session while we were collecting it.
+			s.mu.Unlock()
+			continue
 		}
-		if all || !now.Before(s.expires) {
-			s.expires = time.Time{}
-			if !s.done {
-				u.reserved.Add(-*s.spec.Size)
-			}
-			if s.temp != "" {
-				_ = os.Remove(s.temp)
-			}
-			delete(u.byID, id)
-		}
+		u.discardLocked(s)
 		s.mu.Unlock()
+	}
+}
+
+// discardLocked removes a session the caller no longer wants to keep. The
+// caller must hold s.mu; sessions are deleted from the map before their temp
+// file and reserved quota are released so the id can never be reused.
+func (u *uploads) discardLocked(s *partialUpload) {
+	if s.retired {
+		return
+	}
+	s.retired = true
+	u.mu.Lock()
+	for id, candidate := range u.byID {
+		if candidate == s {
+			delete(u.byID, id)
+			break
+		}
+	}
+	u.mu.Unlock()
+	s.expires = time.Time{}
+	if !s.done {
+		u.reserved.Add(-*s.spec.Size)
+	}
+	if s.temp != "" {
+		_ = os.Remove(s.temp)
+		s.temp = ""
 	}
 }
 
@@ -225,7 +256,7 @@ func (u *uploads) session(c *gin.Context) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !time.Now().Before(s.expires) {
+	if s.retired || !time.Now().Before(s.expires) {
 		c.Status(404)
 		return
 	}
@@ -298,18 +329,26 @@ func (u *uploads) appendChunk(c *gin.Context, s *partialUpload) {
 func (u *uploads) finish(c *gin.Context, s *partialUpload, target string) {
 	if !s.done {
 		if s.offset != *s.spec.Size {
-			c.Status(409)
+			c.String(409, "上传尚未完成，请重新查询进度后继续")
 			return
 		}
 		if hex.EncodeToString(s.sum.Sum(nil)) != s.spec.Digest {
-			c.String(422, "文件校验不一致")
+			u.discardLocked(s)
+			c.String(422, "文件内容校验失败，本次上传已作废，请重新上传")
 			return
 		}
 		// Link publishes complete bytes atomically and never overwrites a concurrent upload.
+		if err := os.Chmod(s.temp, 0o644); err != nil {
+			u.discardLocked(s)
+			c.String(507, "目标磁盘无法保存，请改用普通上传")
+			return
+		}
 		if err := os.Link(s.temp, target); err != nil {
 			if errors.Is(err, os.ErrExist) {
-				c.String(409, "同名文件已存在")
+				u.discardLocked(s)
+				c.String(409, "同名文件已存在，请改名后重新上传")
 			} else {
+				u.discardLocked(s)
 				c.String(507, "目标磁盘不支持原子发布，请使用普通上传")
 			}
 			return

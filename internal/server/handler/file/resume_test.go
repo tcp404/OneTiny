@@ -123,3 +123,101 @@ func TestExpiredPartialIsRemoved(t *testing.T) {
 		t.Fatal(err, u.reserved.Load())
 	}
 }
+
+func newResumeTestServer(t *testing.T) (*gin.Engine, string) {
+	t.Helper()
+	parent := t.TempDir()
+	root := filepath.Join(parent, "share")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rt := runtime.New(runtime.Snapshot{RootPath: root, IsAllowUpload: true, Output: io.Discard})
+	r := gin.New()
+	middleware.Setup(r, rt, nil)
+	RegisterUploads(t.Context(), r.Group("/upload-session"), rt)
+	return r, root
+}
+
+func resumeRequest(t *testing.T, r *gin.Engine, method, url, id, offset string, body []byte, want int) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, url, bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Upload-Token", id)
+	req.Header.Set("Upload-Offset", offset)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != want {
+		t.Fatalf("%s %s: got %d want %d: %s", method, url, rec.Code, want, rec.Body.String())
+	}
+	return rec
+}
+
+func createResumeSession(t *testing.T, r *gin.Engine, spec uploadSpec) string {
+	t.Helper()
+	data, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := resumeRequest(t, r, "POST", "/upload-session", "", "", data, 201)
+	var payload struct{ ID string }
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil || payload.ID == "" {
+		t.Fatalf("create response = %s", rec.Body.String())
+	}
+	return payload.ID
+}
+
+func TestResumableUploadDiscardsSessionAfterDigestMismatch(t *testing.T) {
+	r, _ := newResumeTestServer(t)
+	content := []byte("abcdef")
+	size := int64(len(content))
+	spec := uploadSpec{
+		Name:   "example.bin",
+		Dir:    "/",
+		Size:   &size,
+		Digest: fmt.Sprintf("%x", sha256.Sum256([]byte("tampered"))),
+	}
+	id := createResumeSession(t, r, spec)
+	resumeRequest(t, r, "PATCH", "/upload-session", id, "0", content, 204)
+	resumeRequest(t, r, "POST", "/upload-session/finish", id, "", nil, 422)
+
+	// The failed session must be gone, otherwise every retry hits the same 422.
+	resumeRequest(t, r, "HEAD", "/upload-session", id, "", nil, 404)
+
+	// Its reserved quota is released as well: this session only fits if it was.
+	big := int64(maxReserved)
+	createResumeSession(t, r, uploadSpec{
+		Name:   "big.bin",
+		Dir:    "/",
+		Size:   &big,
+		Digest: fmt.Sprintf("%x", sha256.Sum256(nil)),
+	})
+}
+
+func TestResumableUploadDiscardsSessionWhenTargetExists(t *testing.T) {
+	r, root := newResumeTestServer(t)
+	existing := filepath.Join(root, "example.bin")
+	content := []byte("abcdef")
+	size := int64(len(content))
+	spec := uploadSpec{
+		Name:   "example.bin",
+		Dir:    "/",
+		Size:   &size,
+		Digest: fmt.Sprintf("%x", sha256.Sum256(content)),
+	}
+	id := createResumeSession(t, r, spec)
+	// The name is taken while the upload is in flight.
+	if err := os.WriteFile(existing, []byte("existing"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resumeRequest(t, r, "PATCH", "/upload-session", id, "0", content, 204)
+	resumeRequest(t, r, "POST", "/upload-session/finish", id, "", nil, 409)
+	resumeRequest(t, r, "HEAD", "/upload-session", id, "", nil, 404)
+
+	data, err := os.ReadFile(existing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "existing" {
+		t.Fatalf("existing file = %q, want untouched content", data)
+	}
+}

@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.14.0](https://github.com/tcp404/OneTiny/compare/v0.13.0...v0.14.0) (2026-12-13)
+
+
+### Features
+
+* **download:** resume ordinary file transfers ([#34](https://github.com/tcp404/OneTiny/issues/34)) ([3662592](https://github.com/tcp404/OneTiny/commit/36625926d2d5ede11f37b4974a4edfc89b78ba25))
+* **logs:** correlate events and bound retention ([#43](https://github.com/tcp404/OneTiny/issues/43)) ([b17acd7](https://github.com/tcp404/OneTiny/commit/b17acd7415a9f835e1f113820ae02d83ff9cd186))
+* **ui:** rebuild desktop panel and share pages ([#44](https://github.com/tcp404/OneTiny/issues/44)) ([64705a5](https://github.com/tcp404/OneTiny/commit/64705a5f8460b87234439e30d8191b7a5a79b405))
+* **upload:** resume interrupted browser uploads ([#35](https://github.com/tcp404/OneTiny/issues/35)) ([013cb0f](https://github.com/tcp404/OneTiny/commit/013cb0f5ac42ae9989a7cc63376306af35af144f))
+
+
+### Bug Fixes
+
+* **share:** correct archive size and directory reads ([#37](https://github.com/tcp404/OneTiny/issues/37)) ([9be3abb](https://github.com/tcp404/OneTiny/commit/9be3abbac3736311711bf86d38225c7a5ba1b101))
+
+
+### Performance Improvements
+
+* **build:** stream release archive checksums ([#42](https://github.com/tcp404/OneTiny/issues/42)) ([6eb6428](https://github.com/tcp404/OneTiny/commit/6eb642853995cbdc362de23b08332f3dfcf62995))
+
+
+### Code Refactoring
+
+* **app:** centralize runtime config mapping ([#38](https://github.com/tcp404/OneTiny/issues/38)) ([3cf02a1](https://github.com/tcp404/OneTiny/commit/3cf02a1b8ca8091f6dddd499bb63d945757c84ac))
+* **file:** separate shared path responses ([#39](https://github.com/tcp404/OneTiny/issues/39)) ([b63a238](https://github.com/tcp404/OneTiny/commit/b63a238b583aca605e5db835c5416dc6f251f5bf))
+* **go:** modernize typed helpers and test contexts ([#40](https://github.com/tcp404/OneTiny/issues/40)) ([f791a32](https://github.com/tcp404/OneTiny/commit/f791a325f52ddc9d8a36cef79f98f34cd446b654))
+
 ## [0.13.0](https://github.com/tcp404/OneTiny/compare/v0.12.1...v0.13.0) (2026-12-12)
 
 

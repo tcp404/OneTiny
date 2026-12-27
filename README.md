@@ -8,6 +8,8 @@
 
 **[下载 OneTiny](https://github.com/tcp404/OneTiny/releases/latest)** · [第一次共享](#第一次共享) · [命令行用法](#命令行用法) · [从源码运行](#从源码运行)
 
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
+
 ## 第一次共享
 
 1. **在放文件的电脑上**，从[发布页](https://github.com/tcp404/OneTiny/releases/latest)下载对应系统的 `onetiny-gui-…zip`，解压后打开 OneTiny。打开面板本身不会开始共享。
@@ -62,4 +64,8 @@ go run ./cmd/gui
 
 需要构建分发包时再安装 [Task](https://taskfile.dev/)，运行 `task dist:gui` 或 `task dist:cli`。更多细节见[构建说明](docs/build.md)、[架构说明](docs/architecture.md)和[开发指南](docs/development.md)。
 
-[MIT 许可证](LICENSE)
+## 许可证
+
+本项目以 [MITNC-1.1](LICENSE) 发布：[MIT + No Capture License](https://github.com/the-shop/mitnc)。它保留 MIT 式的使用、修改、分发与商用权利，但将协议定义的 Excluded Party 排除在外；这是 source-available 许可，不是 OSI 开源许可。
+
+仓库内第三方资源（如 `resource/upload/` 下的脚本）继续遵循各自原有的许可证，例如 [resource/upload/LICENSE.txt](resource/upload/LICENSE.txt)。

@@ -10,7 +10,7 @@
 - `Taskfile.yml`：构建编排层。本地和 CI 的 canonical 入口，负责串联 check、build、package、dist 任务图。
 - `tools/buildtool`：构建规则层。固化 target 解析、artifact 命名、输出路径、zip、checksum、版本校验和产物校验。
 
-GitHub Actions 只负责准备平台环境、调用 `task`、上传产物或 release assets。不要在 workflow 里重复手写 `go build`、平台资源生成、压缩包命名或 checksum 规则。
+GitHub Actions 只负责准备平台环境、调用 `task`、上传产物或 release assets。`.github/workflows/ci.yml` 在 PR 和 main push 时运行 `task check`；`.github/workflows/release.yml` 在构建发布产物前也会先运行同一检查。不要在 workflow 里重复手写 `go build`、平台资源生成、压缩包命名或 checksum 规则。
 
 ## Target 和 Artifact
 

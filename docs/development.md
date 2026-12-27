@@ -154,6 +154,8 @@ PR 应包含：
 
 默认合并方式是 squash merge。
 
+合并前确认 CI 的 `task check` 已通过；`.github/workflows/ci.yml` 会在 PR 和 main push 上运行。
+
 PR checklist 中关于 `internal/config.Store`、运行态字段、旧目录和 release-please 的条目是架构守门项。勾选前应看实际 diff，不要把 checklist 当成形式化文本。
 
 ## 发版规范
@@ -165,7 +167,7 @@ OneTiny 使用 release-please。
 1. release-please 自动创建 release PR。
 2. 确认版本号和 changelog。
 3. 合并 release PR。
-4. 等 Release Please workflow 和 release build workflow 完成。
+4. 等 Release Please workflow 和 release build workflow（其中先运行一次 `task check`）完成。
 5. 如果 release 被创建为 draft，确认附件齐全后发布 draft。
 
 不要手动创建 tag 或 `gh release create`。如果 release-please 的版本号不符合项目阶段，应先调整 release-please 配置，再让机器人重新生成 release PR。

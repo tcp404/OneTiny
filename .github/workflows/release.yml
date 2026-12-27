@@ -35,10 +35,32 @@ jobs:
           version="${RELEASE_TAG#v}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
+  check:
+    name: Run checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag_name }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Install Task
+        run: go install "github.com/go-task/task/v3/cmd/task@${TASK_VERSION}"
+
+      - name: Run checks
+        run: task check
+
   cli:
     name: CLI ${{ matrix.target }}
     runs-on: ubuntu-latest
-    needs: prepare-release
+    needs: [prepare-release, check]
 
     strategy:
       fail-fast: false
@@ -90,7 +112,7 @@ jobs:
   mac-app:
     name: macOS app
     runs-on: macos-latest
-    needs: prepare-release
+    needs: [prepare-release, check]
 
     steps:
       - name: Checkout
@@ -121,7 +143,7 @@ jobs:
   windows-gui:
     name: Windows GUI
     runs-on: windows-latest
-    needs: prepare-release
+    needs: [prepare-release, check]
 
     steps:
       - name: Checkout
@@ -154,6 +176,7 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - prepare-release
+      - check
       - cli
       - mac-app
       - windows-gui
